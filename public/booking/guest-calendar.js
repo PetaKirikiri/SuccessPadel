@@ -223,8 +223,8 @@ if (bookingGuest) {
     try {
       const session = await staffRequest('session');
       if (['owner','front_desk'].includes(session.role)) switchToStaff();
-    } catch (error) {
-      if (error.returning || error.mfa) switchToStaff();
+    } catch {
+      // Keep guest booking open when staff authentication needs attention.
     }
   }
   restoreStaffEntry();
