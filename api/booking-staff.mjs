@@ -3,6 +3,7 @@ const lineTestMemberId = 'padel-card-012';
 function bookingNotificationPreferences(members) {
   return members.map(member => ({...member, lineBookingNotificationsEnabled: !member.deleted && member.lineBookingNotificationsEnabled === true}));
 }
+import {readCheckoutPolicy, saveCheckoutPolicy} from '../server/booking/checkout-policy.mjs';
 import {bookingCalendarAccess, calendarForRole, preserveOwnerBookingFields} from '../server/booking/calendar-access.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { completeKettSetup } from '../server/booking/kett-setup.mjs';
@@ -195,6 +196,24 @@ export default async function handler(req, res) {
     if (role === 'owner') res.setHeader('X-Booking-Reauth-At', String(ownerUntil));
     if (action === 'session') return send(200, {role});
 
+    if (action === 'payments-to-review' || action === 'resolve-payment') {
+      if (role !== 'owner') return send(403, {error:'Owner access required.'});
+      const request = action === 'payments-to-review' ? {action:'list'} : {action:'resolve',id:body.id,version:body.version};
+      if (request.action === 'resolve' && (typeof request.id !== 'string' ||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(request.id) ||
+          !Number.isSafeInteger(request.version) || request.version < 1)) {
+        return send(400, {error:'Choose a payment to reconcile.'});
+      }
+      const {data,error} = await db.rpc('booking_checkout_reconciliation',{request});
+      if (error?.code === 'PT409') return send(409, {error:'Payments changed. Reload before reconciling.'});
+      return error ? send(503, {error:'Could not check payments.'}) : send(200, data);
+    }
+    if (action === 'checkout-policy' || action === 'save-checkout-policy') {
+      if (role !== 'owner') return send(403, {error:'Owner access required.'});
+      if (action === 'checkout-policy') return send(200, await readCheckoutPolicy(db));
+      return await saveCheckoutPolicy(db, body, send);
+    }
+
     if (action === 'staff-password' || action === 'staff-accounts') {
       if (role !== 'owner') return send(403, {error:'Admin access required.'});
       const response = await fetch(`${url}/functions/v1/booking-front-desk-password`, {
@@ -234,6 +253,7 @@ export default async function handler(req, res) {
         enabled=bookingNotificationPreferences(roster.data.members).some(m=>m.id===lineTestMemberId && m.lineBookingNotificationsEnabled);
       }
       const {data,error} = await bookingCalendarAccess(db,user.id,'write',{revision,records:output});
+      if (error?.code === 'PT409') return send(409,{code:'checkout_hold',error:'A customer is paying for this time. Choose another slot or try again shortly.'});
       if (error) return send(503,{error:'Could not save calendar.'});
       if(!data)return send(409,{error:'Calendar changed. Reload and try again.'});
       const notified=await sendLessonNotices(changes,enabled);

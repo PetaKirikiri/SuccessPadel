@@ -6,12 +6,14 @@ if (bookingGuest) {
     const section = Object.hasOwn(publicSections,hash) ? publicSections[hash] : 'dashboard';
     const button = sidebar.querySelector('[data-section="'+section+'"]');
     selectStaffSection(button);
+    if (section !== 'dashboard') checkout.exitCoaching();
     if (section === 'shop') renderShop();
     toolbar();
   }
   for (const [hash, section] of Object.entries(publicSections)) {
     const button = sidebar.querySelector('[data-section="'+section+'"]');
     button.addEventListener('click', () => {
+      if(section!=='dashboard')checkout.exitCoaching();
       if (location.hash !== '#'+hash) history.pushState(null, '', '#'+hash);
       toolbar();
     });
@@ -27,27 +29,18 @@ if (bookingGuest) {
   const timeOf=minute=>rows[(minute-420)/15];
   const attempts=new WeakMap();
 
-  // The existing coaching picker consumes the same {time, coaches} contract for guests.
-  availableLessonTimes=(date,court,length)=>{
-    const cal=calendars.padel;
-    if(cal.loaded!==date)return [];
-    const byTime=new Map();
-    for(const slot of cal.slots){
-      if(slot.kind!=='coaching'||slot.resource!==courtNames.indexOf(court)+1||slot.duration!==length)continue;
-      const time=timeOf(slot.minute);
-      if(!byTime.has(time))byTime.set(time,[]);
-      byTime.get(time).push(slot.coach);
-    }
-    return Array.from(byTime,([time,coaches])=>({time,coaches}));
-  };
+  const checkout=createGuestCourtCheckout({
+    padel:calendars.padel,
+    refreshCalendar:()=>refresh('padel'),
+    drawCalendar:()=>{calendars.padel.draw();paint('padel')},
+  });
+  renderLessonCalendar=checkout.renderCoaching;
+  returnToBooking.onclick=checkout.leaveCoaching;
 
   function openSlot(sport,slot,choices){
     const time=timeOf(slot.minute);
     if(sport==='padel'){
-      start(courtNames[slot.resource-1],time);
-      resource.disabled=true;
-      duration.disabled=true;
-      bookingError(modal,'');
+      checkout.open(slot,choices);
     }else{
       pStart(rooms[slot.resource-1],time);
       for(const option of pService.options)option.disabled=!choices.some(s=>s.kind===option.value);
@@ -64,7 +57,7 @@ if (bookingGuest) {
     if(sport==='padel' && pickingLessonTime){renderLessonCalendar();return;}
     const byStart=new Map();
     for(const slot of cal.slots??[]){
-      if(sport==='padel' && (slot.kind!=='play' || slot.duration!==60 || slot.minute%60!==0))continue;
+      if(sport==='padel' && (slot.kind!=='play' || slot.minute%60!==0))continue;
       const key=slot.resource+'-'+slot.minute;
       if(!byStart.has(key))byStart.set(key,[]);
       byStart.get(key).push(slot);
@@ -90,18 +83,12 @@ if (bookingGuest) {
   }
 
   async function save(sport,dialog,button){
-    const padel=sport==='padel';
-    const date=padel?dateInput.value:pSelected.date;
-    const name=padel?newCourtPlayers.value[0]:pCustomer.value.trim();
-    const field=padel?newCourtPlayers.label.querySelector('input'):pCustomer;
-    if(!name){bookingError(dialog,'Enter a name.');field.focus();return;}
-    const data={activity:sport,date,name,resource:padel?courtNames.indexOf(resource.value)+1:rooms.indexOf(pSelected.room)+1,
-      minute:minutes(padel?timeInput.value:pSelected.time),kind:padel?activity.value:pService.value,
-      coach:padel&&activity.value==='coaching'?coachSelect.value:null};
-    if(padel)data.players=newCourtPlayers.value.slice(1).filter(Boolean);
-    data.method=(padel?padelPayment:pilatesPayment).value;
+    const name=pCustomer.value.trim();
+    if(!name){bookingError(dialog,'Enter a name.');pCustomer.focus();return;}
+    const data={activity:sport,date:pSelected.date,name,resource:rooms.indexOf(pSelected.room)+1,
+      minute:minutes(pSelected.time),kind:pService.value,coach:null,method:pilatesPayment.value};
     const key=JSON.stringify(data);
-    data.expectedPrice = padel ? rate() : pilatesRates[data.kind];
+    data.expectedPrice = pilatesRates[data.kind];
     if(attempts.get(dialog)?.key!==key)attempts.set(dialog,{key,id:crypto.randomUUID()});
     const {id}=attempts.get(dialog);
     button.disabled=true;
@@ -111,7 +98,7 @@ if (bookingGuest) {
       const result=await response.json();
       if(response.status===412){
         await refresh(sport);
-        if(padel)refreshPrice();else pPrice();
+        pPrice();
         bookingError(dialog,result.error);
         return;
       }
@@ -127,34 +114,28 @@ if (bookingGuest) {
     }catch(err){bookingError(dialog,err instanceof TypeError?'Connection lost. Try again.':err.message);}
     finally{button.disabled=false;}
   }
-  for(const [sport,dialog,button] of [['padel',modal,courtSaveButton],['pilates',pModal,document.getElementById('p-save')]]){
-    button.onclick=()=>save(sport,dialog,button);
-    dialog.addEventListener('cancel',event=>{if(button.disabled)event.preventDefault();});
-  }
-  productChoices.querySelector('[data-product="90"]').hidden=true;
-  activityChoices.addEventListener('change',()=>{
-    if(activity.value==='play'){
-      duration.value='60 min';
-      refreshPrice();
-    }
-    duration.disabled=true;
-  });
+  const pilatesSaveButton=document.getElementById('p-save');
+  pilatesSaveButton.onclick=()=>save('pilates',pModal,pilatesSaveButton);
+  pModal.addEventListener('cancel',event=>{if(pilatesSaveButton.disabled)event.preventDefault();});
   pCustomer.removeAttribute('list');
   // Reuse the toolbar action that opens the original form on the first free cell.
   newBookingButton.onclick=async()=>{
+    if(pickingLessonTime){checkout.leaveCoaching();return;}
     if(document.getElementById('shop').classList.contains('active'))sidebar.querySelector('[data-section="dashboard"]').click();
     const sport=activeSport(),cal=calendars[sport];
     const firstSlot=()=>cal.grid.querySelector('.calendar-cell:enabled[tabindex="0"]');
+    // A half-hour coaching session can still fit on a day with no full-hour play starts.
+    const firstLesson=()=>sport==='padel' && cal.slots?.find(slot=>slot.kind==='coaching');
     newBookingButton.disabled=true;
     try {
       if(!await refresh(sport) || sport!==activeSport())return;
-      let cell=firstSlot();
-      if(!cell && cal.date.value===bangkokToday()){
+      if(!firstSlot()&&!firstLesson()&&cal.date.value===bangkokToday()){
         cal.date.value=dateOffset(cal.date.value,1);
         if(!await refresh(sport) || sport!==activeSport())return;
-        cell=firstSlot();
       }
+      const cell=firstSlot(),lesson=firstLesson();
       if(cell)cell.click();
+      else if(lesson)checkout.open(lesson,[]);
       else feedback.textContent='No available times. Choose another date.';
     } finally { newBookingButton.disabled=false; }
   };
@@ -167,6 +148,7 @@ if (bookingGuest) {
       if(!response.ok)throw Error();
       const {slots,occupied,rates}=await response.json();
       if(seq!==cal.seq || date!==cal.date.value)return false;
+      cal.rates=rates||{};
       if (rates) {
         Object.assign(pricing,rates);
         applyPriceConfig();
@@ -227,5 +209,5 @@ if (bookingGuest) {
       // Keep guest booking open when staff authentication needs attention.
     }
   }
-  restoreStaffEntry();
+  if (!checkout.resumePayment()) restoreStaffEntry();
 }

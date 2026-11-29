@@ -70,3 +70,37 @@ test('Coach overlap is shared across courts for changes to an existing lesson', 
   assert.throws(() => applyLessonChanges(saved, [occupied, {...original, time:'20:00'}]), /Lesson time unavailable/);
   assert.doesNotThrow(() => applyLessonChanges(saved, [occupied, original]));
 });
+
+const checkoutPayments = [{paymentMethod:'chillpay',paid:true}, {requestedPaymentMethod:'later',paid:false}];
+for (const payment of checkoutPayments) {
+  test('public '+(payment.paid?'prepaid':'pay-at-club')+' bookings keep their cancellation cutoff for play and coaching', () => {
+    const policy = {noticeHours:36,earlyOutcome:'credit',lateOutcome:'no_refund'};
+    for (const activity of ['play','coaching']) {
+      const slot = {...booking,activity,coach:activity==='coaching'?'Bia':null,packageId:null,
+        bookedBy:'Online booking',cancellationPolicy:policy,...payment,date:'2026-12-05',time:'15:00'};
+      const start = Date.parse(slot.date+'T15:00:00+07:00');
+      for (const [hours,outcome] of [[36,'credit'],[35,'no_refund']]) {
+        const result = applyLessonChanges({[key]:[slot]},[],start-hours*3600000,{id:slot.id,reason:'Schedule conflict'});
+        const [cancelled] = activity==='play'?result.output.courtCancellations:result.output.lessonCancellations;
+        assert.equal(cancelled.late,hours<36);
+        assert.equal(cancelled.cancellationOutcome,outcome);
+      }
+    }
+  });
+}
+
+test('staff can move a public booking at its existing duration; new staff play bookings keep the hourly rule', () => {
+  const play = {id:'public-play',activity:'play',court:'Court 1',date:'2026-12-05',time:'15:00',bookedBy:'Online booking'};
+  for (const payment of checkoutPayments) {
+    for (const duration of [90,120]) {
+      const original = {...play,...payment,duration};
+      const moved = {...original,court:'Court 2',time:'16:00'};
+      const stored = {[key]:[original]};
+      assert.deepEqual(applyLessonChanges(stored,[moved]).output[key],[moved]);
+      assert.throws(()=>applyLessonChanges(stored,[{...moved,duration:duration===90?120:90}]),/full hour/);
+      assert.throws(()=>applyLessonChanges(stored,[{...moved,time:'16:30'}]),/full hour/);
+      assert.throws(()=>applyLessonChanges({},[{...moved,bookedBy:'Staff'}]),/full hour/);
+    }
+  }
+  assert.doesNotThrow(()=>applyLessonChanges({},[{...play,duration:60,bookedBy:'Staff'}]));
+});

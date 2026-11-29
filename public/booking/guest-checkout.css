@@ -1,0 +1,293 @@
+/* Public padel booking uses the shared court dialog. */
+body[data-booking-guest] #modal:has(.guest-checkout) {
+  width: min(30rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  border: 1px solid #dcd5e8;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 18px 70px rgb(35 27 60 / 20%);
+  overscroll-behavior: contain;
+}
+body #modal .modal.guest-checkout {
+  --checkout-ink: #232237;
+  --checkout-muted: #5c586a;
+  --checkout-line: #e1ddea;
+  --checkout-tint: #f7f5fb;
+  --checkout-deep: #513a95;
+  --checkout-space: clamp(17px, 4.5vw, 28px);
+  display: block;
+  max-height: none;
+  width: 100%;
+  padding: var(--checkout-space);
+  border: 0;
+  border-radius: inherit;
+  background: white;
+  box-shadow: none;
+  color: var(--checkout-ink);
+  font: 400 15px/1.45 var(--dialog-type, 'DM Sans', sans-serif);
+}
+body #modal .guest-checkout > [data-checkout-legacy],
+body #modal .guest-checkout [hidden],
+body #modal .guest-checkout :is(.checkout-error,.checkout-players):empty,
+.checkout-settings output:empty { display: none !important; }
+body #modal .guest-checkout #court-title {
+  margin: 0;
+  color: var(--checkout-ink);
+  font-size: 23px;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+body #modal .guest-checkout #close {
+  top: 17px;
+  right: 17px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: var(--checkout-tint);
+  border: 1px solid var(--checkout-line);
+  color: var(--checkout-deep);
+}
+body #modal .guest-checkout .checkout-context {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--checkout-muted);
+  font-size: 14px;
+}
+.checkout-context svg { width: 16px; height: 16px; }
+.checkout-progress { display: flex; gap: 4px; margin: 20px 0 22px; }
+.checkout-progress span { height: 3px; flex: 1 1 0; border-radius: 3px; background: var(--checkout-line); }
+.checkout-progress .is-active { background: var(--dialog-accent, #654cbe); }
+.checkout-progress[hidden] + .checkout-body { margin-top: 22px; }
+.checkout-body, .checkout-fields, .checkout-field, .checkout-players { display: grid; min-width: 0; }
+.checkout-fields, .checkout-players { gap: 12px; }
+.checkout-body { gap: 14px; }
+body #modal .guest-checkout .checkout-heading {
+  margin: 0;
+  padding: 0;
+  font: 700 20px/1.25 var(--dialog-type);
+  color: var(--checkout-ink);
+  letter-spacing: -.025em;
+  outline: 0;
+}
+.checkout-options { display: grid; gap: 9px; }
+[data-checkout-step="type"] .checkout-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+body #modal .checkout-choice {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 12px 14px;
+  color: var(--checkout-ink);
+  background: white;
+  border: 1px solid var(--checkout-line);
+  border-radius: 12px;
+  text-align: start;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+body #modal .checkout-activity {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px 4px;
+  border: 1px solid var(--checkout-line);
+  border-radius: 8px;
+  background: white;
+  color: var(--checkout-ink);
+  font: 650 clamp(15px, 4.2vw, 16px)/1.2 var(--dialog-type);
+  text-align: center;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+body #modal .checkout-activity:enabled:is(:hover,:focus-visible,:active) {
+  border-color: #72adc1;
+  background: #dff5fb;
+}
+body #modal .checkout-activity:enabled:active { background: #cdebf5; }
+body #modal .checkout-activity:disabled { color: var(--checkout-muted); opacity: .55; cursor: default; }
+body #modal .checkout-choice:is(:hover,:focus-visible) {
+  border-color: #9681c7;
+  background: var(--checkout-tint);
+}
+.checkout-choice-icon {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #efebf8;
+  color: var(--checkout-deep);
+}
+.checkout-choice-icon svg { width: 21px; height: 21px; }
+.checkout-choice-label, .checkout-equipment-label, .checkout-share-label { display: grid; gap: 3px; min-width: 0; }
+.checkout-choice-label strong { font-size: 16px; letter-spacing: -.015em; }
+.checkout-arrow { margin-left: auto; line-height: 1; font-size: 21px; color: var(--checkout-deep); }
+body #modal .guest-checkout small { color: var(--checkout-muted); font-size: 13px; font-weight: 450; }
+.checkout-durations { grid-template-columns: repeat(auto-fit,minmax(min(100%, 100px),1fr)); }
+body #modal .checkout-durations .checkout-choice { justify-content: space-between; align-items: center; padding: 12px 10px; }
+.checkout-durations .checkout-arrow { display:none; }
+.checkout-durations small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checkout-choice-price {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--checkout-deep);
+  font-variant-numeric: tabular-nums;
+}
+.checkout-durations .checkout-choice-price { margin-top: 4px; }
+[data-checkout-step="coach"] .checkout-choice-label { flex: 1; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; }
+[data-checkout-step="coach"] .checkout-choice-label > small { grid-row: 2; grid-column: 1 / -1; }
+[data-checkout-step="coach"] .checkout-choice-price { grid-row: 1; grid-column: 2; }
+.checkout-field { gap: 5px; font-weight: 650; font-size: 14px; }
+body #modal .checkout-field input {
+  min-width: 0; width: 100%; height: 44px; border: 1px solid #cfc8dc; border-radius: 8px;
+  padding: 9px 12px; font-size: 16px; color: var(--checkout-ink); background: #fff;
+}
+body #modal .checkout-field input[aria-invalid="true"] { border-color: #ab3646; }
+.checkout-player { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; }
+body #modal .checkout-remove, body #modal .checkout-quantity button {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; font-size: 20px;
+  color: var(--checkout-deep); border: 1px solid var(--checkout-line); border-radius: 8px; background: white;
+}
+body #modal .checkout-remove { width: 44px; height: 44px; }
+body #modal .checkout-secondary {
+  justify-self: start;
+  min-height: 36px; padding: 5px 2px; border: 0; background: transparent; color: var(--checkout-deep);
+  font-weight: 650; font-size: 14px;
+}
+.checkout-split,.checkout-consent {
+  display: flex; align-items: center; gap: 9px; min-height: 40px; font-size: 14px; cursor: pointer;
+}
+body #modal .guest-checkout input[type="checkbox"] {
+  width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--dialog-accent);
+}
+.checkout-split { border-top: 1px solid var(--checkout-line); padding-top: 10px; }
+.checkout-equipment, .checkout-share {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 14px; border: 1px solid var(--checkout-line); border-radius: 10px;
+}
+.checkout-quantity { display: inline-flex; align-items: center; gap: 5px; }
+.checkout-quantity output { min-width: 21px; text-align: center; color: var(--checkout-ink); font-variant-numeric: tabular-nums; }
+body #modal .checkout-quantity button:disabled { opacity:.4; cursor: default; }
+.checkout-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--checkout-line);
+}
+body #modal .checkout-back, body #modal .checkout-next, body #modal .checkout-pay-link {
+  border-radius: 8px; min-height: 42px; padding: 9px 16px; font: 650 15px/1.35 var(--dialog-type);
+}
+body #modal .checkout-back { border-color: var(--checkout-line); color: var(--checkout-deep); background: white; }
+body #modal .checkout-next, body #modal .checkout-pay-link {
+  margin-left: auto; color: white; background: var(--dialog-accent); border: 1px solid transparent; text-decoration: none;
+}
+body #modal .checkout-next:disabled { opacity: .5; cursor: default; }
+.checkout-review { display: grid; gap: 9px; margin: 0; }
+.checkout-review > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,auto); align-items: baseline; gap: 12px; }
+.checkout-review dt { color: var(--checkout-muted); }
+.checkout-review dd { margin: 0; text-align: end; overflow-wrap: anywhere; font-weight: 550; }
+.checkout-review-total { padding-top: 12px; border-top: 1px solid var(--checkout-line); }
+.checkout-review-total dt { color: var(--checkout-ink); font-weight: 650; }
+.checkout-review-total dd { font: 700 23px/1.2 var(--dialog-type); font-variant-numeric: tabular-nums; }
+.checkout-policy { padding: 12px 14px; border-radius: 9px; background: var(--checkout-tint); font-size: 14px; }
+.checkout-policy p { margin: 5px 0 0; line-height: 1.5; }
+.checkout-policy strong { font-weight: 700; }
+.checkout-shares { display: grid; gap: 8px; }
+.checkout-share-label { flex: 1 1 90px; overflow-wrap: anywhere; }
+.checkout-payment-status { margin: 0; }
+.checkout-error, .checkout-settings output { color: #9e3044; font-size: 14px; }
+body #modal .guest-checkout :is(button,a,input):focus-visible {
+  outline: 2px solid var(--dialog-accent); outline-offset: 2px;
+}
+.checkout-coach-line { display: grid; gap: 3px; }
+.checkout-coach-line + .checkout-coach-line { margin-top: 7px; }
+.checkout-coach-meta { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 4px; margin-top: 4px; }
+#booking-settings .checkout-settings { max-width: 34rem; }
+.checkout-settings fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 14px; }
+.checkout-settings legend { padding: 0 0 14px; font-size: 18px; font-weight: 700; }
+.checkout-settings :is(input,select) { width: 100%; padding: 9px 10px; border: 1px solid #d7d3e1; border-radius: 7px; color: inherit; background: white; }
+.checkout-settings-actions { margin-top: 16px; display: flex; gap: 8px; }
+.checkout-settings-actions [hidden] { display: none; }
+@media (max-width: 400px) {
+  .checkout-progress { margin-block: 16px; }
+  .checkout-footer { margin-top: 15px; }
+}
+@media (max-width: 465px) {
+  .checkout-durations { grid-template-columns: 1fr; }
+  .checkout-durations .checkout-choice-label { width: 100%; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .checkout-durations .checkout-choice-label > small { grid-column: 1; grid-row: 2; }
+  .checkout-durations .checkout-choice-price { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body #modal :is(.checkout-activity,.checkout-choice) { transition: none; }
+}
+.checkout-reconciliation { max-width: 34rem; margin-top: 25px; border-top: 1px solid #ded9e7; padding-top: 16px; }
+.checkout-reconciliation[hidden] { display: none; }
+.checkout-reconciliation h2 { font-size: 18px; }
+.checkout-reconciliation article { padding: 14px; margin-top: 10px; border-radius: 9px; border: 1px solid #e3deeb; }
+.checkout-reconciliation h3, .checkout-reconciliation p { margin: 0 0 5px; }
+.checkout-reconciliation ul { margin: 8px 0; padding-inline-start: 19px; overflow-wrap: anywhere; }
+/* Coaching availability rows fit their contents, including multiple coach profiles. */
+body[data-booking-guest] #court-calendar.select-lesson-slot {
+  display: block;
+  height: auto;
+  min-height: 0;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot :is(.calendar-head,.calendar-row) {
+  display: grid;
+  grid-template-columns: minmax(48px, 4.3rem) repeat(2, minmax(0,1fr));
+  grid-template-rows: auto;
+  min-height: 0;
+  height: auto;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot .calendar-row > * {
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  border-bottom: 1px solid #e4dfec;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot .time-label {
+  padding: 12px 3px 0;
+  align-self: stretch;
+  font-variant-numeric: tabular-nums;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot .court-coaching-offer {
+  position: static;
+  height: auto;
+  min-height: 0;
+  padding: 3px;
+  text-align: start;
+  background: transparent;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot .court-coaching-offer .court-event {
+  display: grid;
+  position: static;
+  inset: auto;
+  height: auto !important;
+  min-height: 0;
+  width: 100%;
+  gap: 6px;
+  padding: 9px 8px;
+  text-align: start;
+  color: #35295c;
+  background: #f4f0fb;
+  border: 1px solid #d7cee9;
+  border-radius: 8px;
+  box-shadow: none;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot .court-coaching-offer:is(:hover,:focus-visible) .court-event {
+  background:#eae2f6;
+  border-color:#9780c4;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot .checkout-coach-line { margin: 0; min-width: 0; }
+body[data-booking-guest] #court-calendar.select-lesson-slot :is(.checkout-coach-line small,.checkout-coach-line strong,.checkout-coach-duration) {
+  white-space: normal;
+  line-height: 1.35;
+  overflow: visible;
+  color: inherit;
+}
+body[data-booking-guest] #court-calendar.select-lesson-slot .checkout-coach-line small,
+body[data-booking-guest] #court-calendar.select-lesson-slot .checkout-coach-duration { font-size: 12px; font-weight: 450; }

@@ -12,6 +12,7 @@ export default async function handler(req,res) {
   if (!['padel','pilates'].includes(activity) || typeof date!=='string' || !/^\d{4}-\d\d-\d\d$/.test(date) ||
       !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date)
     return res.status(400).json({error:'Choose a valid date.'});
+  if (reserve && activity === 'padel') return res.status(409).json({error:'Reopen the booking to review the current price and terms.'});
   const key = process.env.BOOKING_GOOGLE_SESSION_KEY;
   if (!key) return res.status(503).json({error:'Booking is temporarily unavailable.'});
   const data = {action:reserve?'reserve':input.view==='calendar'?'calendar':'slots',activity,date,issued:Math.floor(Date.now()/1000)};

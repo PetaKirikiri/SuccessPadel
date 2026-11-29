@@ -152,6 +152,11 @@ document.getElementById('save').onclick=async()=>{const savedBookings=storedRows
   const nextPrice=bookingIsPaid(old)&&Number.isFinite(old.price)?old.price:changed?rate():old.price??rate();
   if(!Number.isFinite(nextPrice))return bookingError(modal,'Price unavailable.');
   const updated={...records[index],date:nextDate,time:nextTime,court:nextCourt,duration:nextDuration,coach,coachingNote:coach?coachingNote.value.trim()||null:null,activity:activity.value,product:coach?(product.value==='60'?'normal-coaching':'coaching-match'):null,customer:nextCustomer,customerId:nextCustomer===old.customer?old.customerId:padelCustomerId(),players:newCourtPlayers.value.slice(1).filter(Boolean),membership:courtMemberRate().member?'Member':'Non-member',paid:bookingIsPaid(old),paidAmount:bookingIsPaid(old)?old.paidAmount??old.price:undefined,splitPayments:undefined,price:nextPrice,...splitBookingFields(nextPrice)};
+  if(old.priceBreakdown && old.price!==nextPrice){
+    const rentalMinor=(old.rentals?.rackets||0)*old.priceBreakdown.racketUnitMinor+(old.rentals?.balls||0)*old.priceBreakdown.ballUnitMinor;
+    const totalMinor=Math.round(nextPrice*100);
+    updated.priceBreakdown={...old.priceBreakdown,courtMinor:totalMinor-rentalMinor,totalMinor};
+  }
   if(!bookingIsPaid(old)&&!updated.splitPayments?.length&&!confirmBookingPayment(updated,padelPayment.value,'save'))return;
   if(old.databaseSample){
     records[index]=updated;
@@ -1137,7 +1142,7 @@ function openBookingDetails(booking,kind){
     ['Package',coachingPackageStatus(booking)],
     ['Total',formatPrice(booking.price??null)],
     ['Payment',booking.eventId?null:paymentMark(booking)],
-    ['Method',{'test-card':'Credit card (test)','test-qr':'QR transfer (test)','test-true':'True Pay (test)','cash':'Cash','package':'Package credit'}[booking.paymentMethod]],
+    ['Method',{chillpay:'ChillPay','test-card':'Credit card (test)','test-qr':'QR transfer (test)','test-true':'True Pay (test)','cash':'Cash','package':'Package credit'}[booking.paymentMethod]],
     ['Paid by',booking.paidBy],
     [booking.paymentMethod==='test-card'?'Card reference':'Receipt reference',booking.paymentReference],
     ['Bank slip',bankSlipLink(booking.bankSlip)],
@@ -1616,7 +1621,18 @@ function courtBookingPrice(court,isIndoor,member,startTime,durationMinutes,rates
   const happyRate=rates.outdoorDaytime??standardRate;
   return Math.round((standardRate*(durationMinutes-happyMinutes)+happyRate*happyMinutes)/60*100)/100;
 }
-rate=()=>{if(activity.value==='coaching'){const total=pricing[product.value==='60'?'coaching':'coachingMatch'];return total===null?NaN:total}return courtBookingPrice(resource.value,type.value==='indoor',courtMemberRate().member,timeInput.value,parseInt(duration.value),pricing)};
+rate=()=>{
+  const booking=editingCourt;
+  const quote=booking?.priceBreakdown;
+  const length=parseInt(duration.value);
+  if(quote && Number.isFinite(booking.price) && (bookingIsPaid(booking) ||
+    (booking.court===resource.value && booking.time===timeInput.value && booking.duration===length &&
+     booking.activity===activity.value)))return booking.price;
+  const session=activity.value==='coaching'?pricing[product.value==='60'?'coaching':'coachingMatch']:
+    courtBookingPrice(resource.value,type.value==='indoor',courtMemberRate().member,timeInput.value,length,pricing);
+  if(!Number.isFinite(session))return NaN;
+  return session+(quote?(booking.rentals?.rackets||0)*quote.racketUnitMinor/100+(booking.rentals?.balls||0)*quote.ballUnitMinor/100:0);
+};
 refreshPrice=()=>{const value=rate();amount.value=Number.isFinite(value)?value:'';price.textContent=Number.isFinite(value)?formatPrice(value):'Not set'};customer.onchange=duration.onchange=refreshPrice;type.onchange=()=>{setResources();refreshPrice()};
 async function savePriceInput(input){
   const key=input.dataset.key;
@@ -2190,6 +2206,10 @@ happyHourPriceLabel.hidden=true;
 price.after(happyHourPriceLabel);
 refreshPrice=()=>{
   refreshCourtTotal();
+  if(editingCourt?.paymentMethod==='chillpay' && Number.isFinite(editingCourt.price)){
+    amount.value=editingCourt.price;
+    price.textContent=formatPrice(editingCourt.price);
+  }
   updateCourtRateFeedback();
   updateSplitRows();
   happyHourPriceLabel.hidden=activity.value!=='play'||coachingCourts.includes(resource.value)||!hasOutdoorHappyHour(resource.value)||
@@ -2258,6 +2278,13 @@ function openCourtCancellation(booking){
   cancelForm.querySelector('[role=alert]').textContent='';
   const late=booking.activity==='coaching' && booking.packageId && Date.parse(booking.date+'T'+booking.time+':00+07:00')-Date.now()<43200000;
   cancelForm.querySelector('.cancel-summary').textContent=[booking.customer,booking.court,booking.date,booking.time].join(' · ')+(late?' · Package credit will be kept.':'');
+  if(booking.priceBreakdown && booking.cancellationPolicy){
+    const policy=booking.cancellationPolicy;
+    const beforeCutoff=Date.parse(booking.date+'T'+booking.time+':00+07:00')-Date.now()>=policy.noticeHours*3600000;
+    const received=bookingIsPaid(booking) || booking.splitPayments?.some(payment=>payment.receivedAt);
+    const outcome=received?{refund:'Refund payment received',credit:'Credit payment received',no_refund:'No refund or credit due'}[beforeCutoff?policy.earlyOutcome:policy.lateOutcome]:'Unpaid';
+    if(outcome)cancelForm.querySelector('.cancel-summary').textContent+=' · '+outcome;
+  }
   cancelDialog.showModal();
 }
 cancelForm.querySelector('[type=button]').onclick=()=>cancelDialog.close();
@@ -2319,6 +2346,9 @@ function editCourtBooking(booking){
   courtHeading.append(paymentMark(booking));
   form.querySelector('.court-booked-by')?.remove();
   if(booking.bookedBy)courtHeading.after(memberNode('p','Booked by '+booking.bookedBy,'court-booked-by'));
+  const equipment=[['Rackets',booking.rentals?.rackets],['Ball sets',booking.rentals?.balls]].filter(([,count])=>count>0);
+  form.querySelector('.court-booked-equipment')?.remove();
+  if(equipment.length && booking.paymentMethod!=='chillpay')courtHeading.after(memberNode('p',equipment.map(([label,count])=>label+' × '+count).join(' · '),'court-booked-by court-booked-equipment'));
   renderCourtReceipt(booking);
   const packageStatus = coachingPackageStatus(booking);
   if (packageStatus) {
@@ -2352,7 +2382,7 @@ function renderCourtReceipt(booking){
   savedCourtPayment.replaceChildren();
   if(!paid)return;
   savedCourtPayment.append(memberNode('h3','Payment receipt'));
-  const methods={'test-card':'Credit card','test-qr':'QR code','test-true':'True Pay','cash':'Cash',package:'Package credit'};
+  const methods={chillpay:'ChillPay','test-card':'Credit card','test-qr':'QR code','test-true':'True Pay','cash':'Cash',package:'Package credit'};
   const example=booking.preview&&booking.paymentMethod==='test-qr';
   const sampleReference=example?'DEMO-'+booking.date.replaceAll('-','')+'-C'+booking.court.split(' ').at(-1)+'-'+booking.time.replace(':',''):null;
   const payments=booking.splitPayments?.filter(payment=>payment.receivedAt)??[{
@@ -2376,6 +2406,14 @@ function renderCourtReceipt(booking){
     }
     if(receipt.children.length)savedCourtPayment.append(receipt);
   }
+  if(booking.paymentMethod==='chillpay'){
+    const extras=document.createElement('dl');
+    for(const [label,key] of [['Rental rackets','rackets'],['Rental ball sets','balls']]){
+      if(booking.rentals?.[key]>0)extras.append(memberNode('dt',label),memberNode('dd',String(booking.rentals[key])));
+    }
+    if(booking.acceptedTerms)extras.append(memberNode('dt','Cancellation terms'),memberNode('dd',booking.acceptedTerms));
+    if(extras.children.length)savedCourtPayment.append(extras);
+  }
   const slip=bankSlipLink(booking.bankSlip);
   if(slip)savedCourtPayment.append(slip);
   if(savedCourtPayment.children.length===1)savedCourtPayment.append(memberNode('span','Receipt details unavailable'));
@@ -2390,6 +2428,7 @@ modal.addEventListener('close',()=>{
   updateSplitRows();
   editingCourt=null;
   courtCancelButton.hidden=true;
+  form.querySelector('.court-booked-equipment')?.remove();
   form.querySelector('.court-booked-by')?.remove();
   courtHeading.querySelector('.sales-sample-label')?.remove();
   paidBookingBaseline=null;
@@ -3573,7 +3612,7 @@ function renderSales(){
       bills.push({category:'memberships',customer:member.name,customerId:member.id,item:'Annual Padel membership',total:sale.amount,payments:sale.paid?[{amount:sale.amount,method:sale.paymentMethod,payer:sale.paidBy,receivedAt:sale.paidAt}]:[],method:sale.requestedPaymentMethod});
     }
   }
-  const methods={'test-card':'Credit card','test-qr':'QR code','test-true':'True Pay','cash':'Cash',package:'Package credit',later:'Pay later'};
+  const methods={chillpay:'ChillPay','test-card':'Credit card','test-qr':'QR code','test-true':'True Pay','cash':'Cash',package:'Package credit',later:'Pay later'};
   if(dailyLedger){
     const matches = entry => saleMatchesFilter(activeSalesCategory,salesSelections[activeSalesCategory],salesCoach.value,entry);
     renderDailySales(bills.filter(matches),salesDateRange(salesPeriod,date),methods,matches);
@@ -4234,4 +4273,4 @@ body .sales-register .sales-totals[hidden]{display:none}
 body dialog .member-editor{max-height:90dvh;overflow:auto}
 #member-monthsRemaining{align-self:center;padding:8px;background:#f5f2fa;border-radius:6px}
 .report-categories:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.booking-dialog label[hidden]{display:none}
-</style><script src="/booking/booking-staff.js?v=shared-rates"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=calendar-coaching"><script src="/booking/admin-navigation.js?v=account-menu"></script><link rel="stylesheet" href="/booking/dialogs.css?v=calendar-coaching"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><script src="/booking/guest-calendar.js?v=public-home-entry"></script><script src="/booking/calendar-clock.js?v=3"></script></body></html>
+</style><script src="/booking/booking-staff.js?v=shared-rates"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=calendar-coaching"><script src="/booking/admin-navigation.js?v=checkout-settings"></script><link rel="stylesheet" href="/booking/dialogs.css?v=calendar-coaching"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script></body></html>

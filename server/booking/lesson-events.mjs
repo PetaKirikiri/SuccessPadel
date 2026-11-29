@@ -60,7 +60,15 @@ function coachAvailable(booking, windows) {
   return coveredUntil >= start + booking.duration;
 }
 
-function validateSlot(booking, reservations, windows) {
+function checkoutCancellation(booking, now) {
+  const policy = booking.cancellationPolicy;
+  if (!policy || !Number.isInteger(policy.noticeHours)) return {};
+  const start = Date.parse(booking.date + 'T' + booking.time + ':00+07:00');
+  const late = start - now < policy.noticeHours * 3600000;
+  return {late, cancellationOutcome:late ? policy.lateOutcome : policy.earlyOutcome};
+}
+
+function validateSlot(booking, reservations, windows, previous) {
   const start = minutes(booking.time);
   const duration = booking.duration;
   if (!validDate(booking.date) || !validCourts.has(booking.court) ||
@@ -73,8 +81,13 @@ function validateSlot(booking, reservations, windows) {
         ![60, 90].includes(duration) || start % 15 !== 0 || !coachAvailable(booking, windows)) {
       throw Error('Lesson time unavailable.');
     }
-  } else if (!booking.eventId && (duration !== 60 || start % 60 !== 0)) {
-    throw Error('Choose a full hour on the calendar.');
+  } else if (!booking.eventId) {
+    const publicBooking = previous?.bookedBy === 'Online booking' || previous?.paymentMethod === 'chillpay';
+    const existingPublicDuration = publicBooking && !isLesson(previous) && !previous.eventId &&
+      previous.duration === duration && [90,120].includes(duration);
+    if (start % 60 !== 0 || (duration !== 60 && !existingPublicDuration)) {
+      throw Error('Choose a full hour on the calendar.');
+    }
   }
   if (reservations.some(other => other !== booking &&
       (other.court === booking.court || (booking.coach && other.coach === booking.coach)) &&
@@ -101,7 +114,7 @@ export function applyLessonChanges(records, next, now = Date.now(), cancellation
         !reason.trim() || reason.length > 500) throw Error('Invalid cancellation.');
     if (!isLesson(booking)) {
       output.courtCancellations = [...(records.courtCancellations ?? []),
-        {...booking, reason:reason.trim(), cancelledAt:new Date(now).toISOString()}];
+        {...booking, ...checkoutCancellation(booking, now), reason:reason.trim(), cancelledAt:new Date(now).toISOString()}];
     }
   }
 
@@ -119,7 +132,7 @@ export function applyLessonChanges(records, next, now = Date.now(), cancellation
     if (!booking.id || !isLesson(booking) || lessonIds.has(booking.id)) continue;
     const late = Date.parse(booking.date + 'T' + booking.time + ':00+07:00') - now < cutoff;
     cancellations.push({...booking, ...(cancellation?.id === booking.id ? {reason:cancellation.reason.trim()} : {}),
-      late, cancelledAt:new Date(now).toISOString()});
+      late, ...checkoutCancellation(booking, now), cancelledAt:new Date(now).toISOString()});
     changes.push({kind:'cancelled', booking, remaining:balance(booking.packageId)});
   }
 
@@ -133,7 +146,7 @@ export function applyLessonChanges(records, next, now = Date.now(), cancellation
     const lesson = isLesson(booking);
     const newLesson = lesson && (!previous || !isLesson(previous));
     if (newLesson && cancellations.some(item => item.id === booking.id)) throw Error('Lesson already cancelled.');
-    if (slotChanged) validateSlot(booking, reservations, windows);
+    if (slotChanged) validateSlot(booking, reservations, windows, previous);
     if (!slotChanged && !packageChanged) continue;
     const remaining = balance(booking.packageId);
     if (booking.packageId) {

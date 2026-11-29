@@ -199,6 +199,136 @@ accountMenuButton.onclick = () => {
   usersButton.click();
 };
 
+// Owner settings share the booking workspace and its verified staff session.
+if (!bookingGuest && !bookingDemo) {
+  const settingsButton = memberNode('button', 'Booking settings', 'booking-admin-button');
+  settingsButton.type = 'button';
+  settingsButton.dataset.section = 'booking-settings';
+  settingsButton.setAttribute('aria-controls', 'booking-settings');
+  accountMenuButton.before(settingsButton);
+  const settingsPage = memberNode('section', null, 'page booking-admin-page');
+  settingsPage.id = 'booking-settings';
+  settingsPage.innerHTML = `<header class="booking-page-header"><h1>Booking settings</h1></header>
+    <form class="checkout-settings">
+      <fieldset disabled><legend>Cancellation policy</legend>
+        <label class="field">Minimum notice (hours)<input name="noticeHours" type="number" min="0" max="8760" step="1" required></label>
+        <label class="field">When notice is met<select name="earlyOutcome" required></select></label>
+        <label class="field">After the cutoff<select name="lateOutcome" required></select></label>
+      </fieldset>
+      <output role="alert"></output>
+      <div class="checkout-settings-actions"><button class="secondary" type="button" hidden>Reload settings</button><button class="primary" type="submit" disabled>Save</button></div>
+    </form>`;
+  document.querySelector('.content').append(settingsPage);
+  const form = settingsPage.querySelector('form');
+  const fields = form.querySelector('fieldset');
+  const save = form.querySelector('[type=submit]');
+  const reload = form.querySelector('[type=button]');
+  const error = form.querySelector('output');
+  for (const select of fields.querySelectorAll('select')) {
+    for (const [value,label] of [['','Choose outcome'],['refund','Full refund'],['credit','Full club credit'],['no_refund','No refund or credit']]) {
+      const option = new Option(label,value);
+      option.disabled = !value;
+      select.add(option);
+    }
+  }
+  const review = memberNode('section', null, 'checkout-reconciliation');
+  review.setAttribute('aria-labelledby', 'checkout-review-title');
+  review.hidden = true;
+  const reviewTitle = memberNode('h2', 'Payments to review');
+  reviewTitle.id = 'checkout-review-title';
+  const reviewList = memberNode('div');
+  const reviewError = memberNode('output');
+  reviewError.setAttribute('role','alert');
+  review.append(reviewTitle, reviewList, reviewError);
+  settingsPage.append(review);
+
+  async function loadPayments() {
+    reviewError.textContent = '';
+    try {
+      const payments = await staffRequest('payments-to-review');
+      reviewList.replaceChildren();
+      review.hidden = !payments.length;
+      for (const payment of payments) {
+        const item = memberNode('article');
+        item.append(memberNode('h3', payment.name), memberNode('p', 'Court '+payment.resource+' · '+
+          payment.date+' · '+clockLabel(String(Math.floor(payment.minute/60)).padStart(2,'0')+':'+String(payment.minute%60).padStart(2,'0'))));
+        const receipts = memberNode('ul');
+        for (const receipt of payment.receipts) {
+          receipts.append(memberNode('li', receipt.payer+' · '+formatPrice(receipt.amountMinor/100)+' · '+receipt.transactionId+
+            (receipt.bankReference?' · '+receipt.bankReference:'')));
+        }
+        const resolved = memberNode('button','Mark reconciled','secondary');
+        resolved.type = 'button';
+        resolved.onclick = async () => {
+          resolved.disabled = true;
+          try {
+            await staffRequest('resolve-payment',{id:payment.reference,version:payment.version});
+            await loadPayments();
+          } catch (err) {
+            reviewError.textContent = err.message;
+            resolved.disabled = false;
+          }
+        };
+        item.append(receipts,resolved);
+        reviewList.append(item);
+      }
+    } catch (err) {
+      review.hidden = false;
+      reviewError.textContent = err.message;
+    }
+  }
+  let saved = null;
+  let busy = false;
+  function display(policy) {
+    saved = policy;
+    form.elements.noticeHours.value = policy.noticeHours ?? '';
+    form.elements.earlyOutcome.value = policy.earlyOutcome ?? '';
+    form.elements.lateOutcome.value = policy.lateOutcome ?? '';
+    fields.disabled = false;
+    save.disabled = true;
+  }
+  async function load() {
+    if (busy || bookingStaffRole !== 'owner') return;
+    busy = true;
+    fields.disabled = save.disabled = true;
+    reload.hidden = true;
+    error.textContent = '';
+    try {
+      display(await staffRequest('checkout-policy'));
+    } catch (failure) {
+      error.textContent = failure.message;
+      reload.hidden = false;
+    } finally { busy = false; }
+  }
+  settingsButton.onclick = () => {
+    if (bookingStaffRole !== 'owner') return;
+    staffAccount.open = false;
+    selectStaffSection(settingsButton);
+    void load();
+    void loadPayments();
+  };
+  reload.onclick = load;
+  form.oninput = () => {
+    save.disabled = !form.checkValidity() || (form.elements.noticeHours.valueAsNumber === saved?.noticeHours &&
+      form.elements.earlyOutcome.value === saved?.earlyOutcome && form.elements.lateOutcome.value === saved?.lateOutcome);
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (!saved || busy || !form.reportValidity()) return;
+    busy = true;
+    const details = {version:saved.version, noticeHours:form.elements.noticeHours.valueAsNumber,
+      earlyOutcome:form.elements.earlyOutcome.value, lateOutcome:form.elements.lateOutcome.value};
+    fields.disabled = save.disabled = true;
+    error.textContent = '';
+    try { display(await staffRequest('save-checkout-policy', details)); }
+    catch (failure) {
+      error.textContent = failure.message;
+      if (failure.status === 409) reload.hidden = false;
+      else fields.disabled = save.disabled = false;
+    } finally { busy = false; }
+  };
+}
+
 for (const [section, input] of [['dashboard', day], ['pilates', pDay]]) {
   const dateControls = input.closest('.booking-week-toolbar');
   dateControls.dataset.calendarControls = section;

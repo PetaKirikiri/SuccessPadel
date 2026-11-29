@@ -51,7 +51,7 @@ async function staffRequest(action, details = {}) {
     body: JSON.stringify({action, ...details}),
   } : {cache:'no-store', signal});
   const payload = await response.json();
-  if (!response.ok) throw Object.assign(new Error(payload.error), {status:response.status, returning:payload.returning, mfa:payload.mfa, factorId:payload.factorId});
+  if (!response.ok) throw Object.assign(new Error(payload.error), {status:response.status, code:payload.code, returning:payload.returning, mfa:payload.mfa, factorId:payload.factorId});
   scheduleOwnerSignIn(response);
   return payload;
 }
@@ -81,6 +81,7 @@ async function writeCalendarRows(key, rows, cancellation) {
     if (result.notificationWarning) window.alert('Calendar saved. LINE delivery incomplete.');
   } catch (error) {
     if (error.status === 409) {
+      if (error.code === 'checkout_hold') throw error;
       const latest = await staffRequest('calendar');
       calendarDataset = latest;
       refreshBookingCalendars();
