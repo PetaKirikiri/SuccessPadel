@@ -302,6 +302,7 @@ export function useCompetitionBoard(
     )
   }, [americanoGames, eventMinutes, gameMinutes, isAmericano, scheduledBreakMinutes, session?.ends_at, session?.starts_at, totalGames])
 
+  const configuredCourtIds = session?.scoring_config?.schedule_court_ids
   const liveCourtsByGame = useMemo(() => {
     const sortOrderByCourtId = new Map(clubCourts.map((c) => [c.id, c.sort_order]))
     const map = new Map<number, LiveCourt[]>()
@@ -311,10 +312,19 @@ export function useCompetitionBoard(
         sortOrderByCourtId,
       )
       if (groups.length === 0) continue
-      map.set(round.round_number, groups)
+      // Keep the live court IDs for scores and cameras, even if a saved draw
+      // was materialized on different IDs from the event's physical courts.
+      const configuredCourts = configuredCourtIds?.map(id => clubCourts.find(court => court.id === id))
+      const labels = configuredCourts?.length === groups.length && configuredCourts.every(Boolean)
+        ? configuredCourts.map(court => court?.name)
+        : undefined
+      const sameCourts = configuredCourtIds?.every(id => groups.some(group => group.courtId === id))
+      map.set(round.round_number, labels && !sameCourts
+        ? groups.map((group, index) => ({ ...group, courtName: labels[index] ?? group.courtName }))
+        : groups)
     }
     return map
-  }, [rounds, clubCourts, rosterById, rosterNameById])
+  }, [rounds, clubCourts, configuredCourtIds, rosterById, rosterNameById])
 
   const roundIdForGame = useCallback(
     (gameNumber: number) => rounds.find((r) => r.round_number === gameNumber)?.id,
@@ -328,8 +338,11 @@ export function useCompetitionBoard(
   const courtIdByLabel = useMemo(() => {
     const map = new Map<string, string>()
     for (const court of clubCourts) map.set(court.name, court.id)
+    for (const courts of liveCourtsByGame.values()) {
+      for (const court of courts) map.set(court.courtName, court.courtId)
+    }
     return map
-  }, [clubCourts])
+  }, [clubCourts, liveCourtsByGame])
 
   const matchForCourt = useCallback(
     (
