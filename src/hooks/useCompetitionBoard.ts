@@ -140,11 +140,20 @@ function groupLiveCourts(
   return [...map.values()]
 }
 
+function labelLiveCourts(groups: LiveCourt[], clubCourts: ClubCourt[], configuredIds?: string[]): LiveCourt[] {
+  if (!configuredIds || configuredIds.length !== groups.length ||
+      configuredIds.every(id => groups.some(group => group.courtId === id))) return groups
+  const configured = configuredIds.map(id => clubCourts.find(court => court.id === id))
+  if (configured.some(court => !court)) return groups
+  return groups.map((group, index) => ({ ...group, courtName: configured[index]?.name ?? group.courtName }))
+}
+
 export function gamesFromDbRounds(
   rounds: CompetitionRound[],
   clubCourts: ClubCourt[],
   rosterById: Map<string, CompetitionPlayer>,
   rosterNameById: Map<string, string>,
+  configuredCourtIds?: string[],
 ): GameRound[] {
   const courtOrder = new Map(clubCourts.map((c) => [c.id, c.sort_order]))
   return [...rounds]
@@ -160,7 +169,7 @@ export function gamesFromDbRounds(
       )
       return {
         gameNumber: round.round_number,
-        matches: courts.map((c) => ({
+        matches: labelLiveCourts(courts, clubCourts, configuredCourtIds).map((c) => ({
           courtLabel: c.courtName,
           teamA: [c.teamA[0] ?? '', c.teamA[1] ?? ''] as [string, string],
           teamB: [c.teamB[0] ?? '', c.teamB[1] ?? ''] as [string, string],
@@ -240,6 +249,7 @@ export function useCompetitionBoard(
     [session?.scoring_config],
   )
 
+  const configuredCourtIds = session?.scoring_config?.schedule_court_ids
   const americanoGames = useMemo(() => {
     if (!isAmericano || !layoutValid) return []
     let plannedGames: GameRound[]
@@ -266,7 +276,7 @@ export function useCompetitionBoard(
       )
     }
     const liveGames = hasLiveRounds
-      ? gamesFromDbRounds(rounds, clubCourts, rosterById, rosterNameById)
+      ? gamesFromDbRounds(rounds, clubCourts, rosterById, rosterNameById, configuredCourtIds)
       : []
     const games = mergeLiveGamesIntoPlannedGames(plannedGames, liveGames)
     return sortGameRoundsByCourt(games)
@@ -274,6 +284,7 @@ export function useCompetitionBoard(
     isAmericano,
     layoutValid,
     hasLiveRounds,
+    configuredCourtIds,
     rounds,
     clubCourts,
     paddedRoster,
@@ -302,7 +313,6 @@ export function useCompetitionBoard(
     )
   }, [americanoGames, eventMinutes, gameMinutes, isAmericano, scheduledBreakMinutes, session?.ends_at, session?.starts_at, totalGames])
 
-  const configuredCourtIds = session?.scoring_config?.schedule_court_ids
   const liveCourtsByGame = useMemo(() => {
     const sortOrderByCourtId = new Map(clubCourts.map((c) => [c.id, c.sort_order]))
     const map = new Map<number, LiveCourt[]>()
@@ -312,16 +322,8 @@ export function useCompetitionBoard(
         sortOrderByCourtId,
       )
       if (groups.length === 0) continue
-      // Keep the live court IDs for scores and cameras, even if a saved draw
-      // was materialized on different IDs from the event's physical courts.
-      const configuredCourts = configuredCourtIds?.map(id => clubCourts.find(court => court.id === id))
-      const labels = configuredCourts?.length === groups.length && configuredCourts.every(Boolean)
-        ? configuredCourts.map(court => court?.name)
-        : undefined
-      const sameCourts = configuredCourtIds?.every(id => groups.some(group => group.courtId === id))
-      map.set(round.round_number, labels && !sameCourts
-        ? groups.map((group, index) => ({ ...group, courtName: labels[index] ?? group.courtName }))
-        : groups)
+      // Preserve stored IDs for the scores while showing the physical court names.
+      map.set(round.round_number, labelLiveCourts(groups, clubCourts, configuredCourtIds))
     }
     return map
   }, [rounds, clubCourts, configuredCourtIds, rosterById, rosterNameById])
