@@ -12,7 +12,7 @@ export function competitionInviteUrl(id: string): string {
 }
 
 export function isCompetitionInvitePath(pathname: string): boolean {
-  return /^\/competitive\/?$/.test(pathname) || /^\/c\/[^/]+\/?$/.test(pathname)
+  return /^\/competiti(?:on|ve)\/?$/.test(pathname) || /^\/c\/[^/]+\/?$/.test(pathname)
 }
 
 /** Keep review/player and sign-in return parameters; retire only the old address. */
@@ -20,7 +20,7 @@ export function canonicalCompetitionInviteLocation(pathname: string, search = ''
   const params = new URLSearchParams(search)
   const code = /^\/c\/([0-9a-f]{8})\/?$/i.exec(pathname)?.[1]
   const ids = params.getAll('competition')
-  const id = code ?? (/^\/competitive\/?$/.test(pathname) && ids.length === 1 && uuid.test(ids[0]) ? ids[0] : null)
+  const id = code ?? (/^\/competiti(?:on|ve)\/?$/.test(pathname) && ids.length === 1 && uuid.test(ids[0]) ? ids[0] : null)
   // Never resolve conflicting identities by quietly choosing one.
   if (!id || (code && ids.length) || params.has('eventId') || params.has('inviteCode')) return null
   params.delete('competition')

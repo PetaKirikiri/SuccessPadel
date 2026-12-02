@@ -30,7 +30,7 @@ export function HomeCompetitionRedirect() {
           if (id && !params.has('competition')) params.set('competition', id)
           const query = params.toString()
           setDestination(canonicalCompetitionInviteLocation('/competitive', query, hash)
-            ?? `/competitive${query ? `?${query}` : ''}${hash}`)
+            ?? `/competition${query ? `?${query}` : ''}${hash}`)
         }
       }
     })().catch(() => { /* The finally block provides the competition-list fallback. */ })

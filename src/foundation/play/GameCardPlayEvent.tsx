@@ -761,7 +761,7 @@ export function GameCardPlayEvent() {
         tvCarousel={columns.length > 0}
         viewAlongUrl={hasSideLeaderboard || viewport === 'mobile' ? viewAlongUrl : null}
         onTvGameChange={setTvGameNumber}
-        onTvBack={() => navigate(id ? competitionInvitePath(id) : '/competitive')}
+        onTvBack={() => navigate(id ? competitionInvitePath(id) : '/competition')}
         leaderboardBody={!hasSideLeaderboard ? leaderboardStandard : undefined}
         activePanel={tab === 'games' ? 'game' : 'leaderboard'}
         onActivePanel={handleActivePanel}

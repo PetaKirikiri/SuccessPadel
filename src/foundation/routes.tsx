@@ -75,7 +75,7 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
   if (loading || (user && !profile)) {
     return <p className="game-subtle p-4 text-center">Loading…</p>
   }
-  if (!profile?.is_admin) return <Navigate to="/competitive" replace />
+  if (!profile?.is_admin) return <Navigate to="/competition" replace />
   return children
 }
 
@@ -219,9 +219,10 @@ function MainAppRoutes() {
         />
         <Route path="stream" element={<Suspense fallback={null}><StreamMatchPage /></Suspense>} />
         <Route path="competitions/:id/stream" element={<Suspense fallback={null}><StreamMatchPage /></Suspense>} />
+        <Route path="competition" element={<GamesHomePage mode="competitive" />} />
         <Route path="competitive" element={<GamesHomePage mode="competitive" />} />
         <Route path="c/:inviteCode" element={<GamesHomePage mode="competitive" />} />
-        <Route path="competitions" element={<Navigate to="/competitive" replace />} />
+        <Route path="competitions" element={<Navigate to="/competition" replace />} />
         <Route path="coaches-comment" element={<CoachesCommentPage />} />
         <Route path="players/:playerId" element={<PlayerProfileSurface />} />
         <Route path="rankings" element={<MembersPage view="rankings" />} />

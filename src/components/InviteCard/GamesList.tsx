@@ -40,6 +40,7 @@ type FriendlyProps = SharedProps & {
 type CompetitiveProps = SharedProps & {
   mode: 'competitive'
   competitionId?: string | null
+  thisWeek?: boolean
   rows?: CompetitionRow[]
   error?: string | null
   userId?: string
@@ -227,6 +228,7 @@ function CompetitiveGamesListBody({
   listTab,
   showListTabs = true,
   competitionId = null,
+  thisWeek = false,
 }: CompetitiveProps) {
   const selfFetch = rowsProp === undefined
   const hub = useCompetitionHubRows(selfFetch)
@@ -242,7 +244,22 @@ function CompetitiveGamesListBody({
 
   const tab = listTab ?? internalTab
   const genderFilter = useGamesGenderFilter()
-  const visibleRows = tab === 'past' ? pastRows : currentRows
+  const visibleRows = useMemo(() => {
+    if (tab === 'past') return pastRows
+    if (!thisWeek) return currentRows
+    // Bangkok is UTC+7 throughout the year. Use local calendar dates for the week.
+    const today = new Date(Date.now() + 7 * 3600000)
+    today.setUTCHours(0, 0, 0, 0)
+    today.setUTCDate(today.getUTCDate() - (today.getUTCDay() + 6) % 7)
+    const monday = today.getTime()
+    const nextMonday = monday + 7 * 86400000
+    return rows.filter(row => {
+      const start = row.starts_at
+        ? Date.parse(row.starts_at) + 7 * 3600000
+        : Date.parse(row.starts_on ?? '')
+      return start >= monday && start < nextMonday
+    }).sort((a, b) => (a.starts_at ?? a.starts_on ?? '').localeCompare(b.starts_at ?? b.starts_on ?? ''))
+  }, [tab, thisWeek, currentRows, pastRows, rows])
   const filteredRows = useMemo(() => {
     if (competitionId !== null) return selectInvitedCompetition(rows, competitionId)
     if (!genderFilter) return visibleRows

@@ -472,7 +472,7 @@ export function PlayerProfileSurface() {
     linkablePadelPlayerId ??
     (resolved?.profile ? null : playerId)
 
-  const exitPath = competitionId ? `/competitions/${competitionId}` : '/competitive'
+  const exitPath = competitionId ? `/competitions/${competitionId}` : '/competition'
 
   const goBack = () => {
     const here = `${location.pathname}${location.search}`

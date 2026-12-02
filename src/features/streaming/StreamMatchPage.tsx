@@ -124,7 +124,7 @@ export function StreamMatchPage() {
     } catch(e) { setError(`${ownCamera ? 'Camera stopped. ' : ''}${e instanceof Error ? e.message : 'Could not contact server'}. You can retry Stop; the server also expires disconnected cameras.`) }
     finally { setBusy(false) }
   }
-  if (!streamingEnabled) return <section className="court-stream"><h1>Stream Match</h1><p>Club streaming has not been configured yet.</p><Link to="/competitive">Back to matches</Link></section>
+  if (!streamingEnabled) return <section className="court-stream"><h1>Stream Match</h1><p>Club streaming has not been configured yet.</p><Link to="/competition">Back to matches</Link></section>
   return <section className="court-stream">
     <header><h1>Stream Match</h1><p>Success Padel Club · YouTube</p></header>
     {error && <p role="alert" className="court-stream__error">{error}</p>}
@@ -146,6 +146,6 @@ export function StreamMatchPage() {
     <p>Keep this page open and the phone unlocked. Calls, switching apps, or locking the screen can interrupt the camera. Use Safari or Chrome if an in-app browser cannot open it.</p>
     {active.filter(s=>s.id!==status?.id).map(s=><div key={s.id} className="court-stream__match"><p>{s.title} · {s.state}</p><button disabled={busy} onClick={()=>void stop(s.id)}>Stop this stream</button></div>)}
     {admin && match && <details><summary>Assign a camera operator</summary><p>Search for a customer or staff member who has signed in. Assignment lasts 12 hours.</p><label>Operator name<input value={operatorSearch} onChange={e=>setOperatorSearch(e.target.value)} /></label><button onClick={()=>void streamingApi<{operators:{id:string;display_name:string}[]}>(`/operators?q=${encodeURIComponent(operatorSearch)}`).then(d=>setOperators(d.operators)).catch(e=>setError(e.message))}>Find operator</button>{operators.map(p=><button key={p.id} onClick={()=>void streamingApi('/assign',{session_id:match.session_id,court_id:match.court_id,profile_id:p.id}).then(()=>setNotice(`${p.display_name} can stream ${match.court_name}.`)).catch(e=>setError(e.message))}>Assign {p.display_name}</button>)}<p role="status">{notice}</p></details>}
-    <Link to={id ? `/competitions/${id}` : '/competitive'}>Back to matches</Link>
+    <Link to={id ? `/competitions/${id}` : '/competition'}>Back to matches</Link>
   </section>
 }

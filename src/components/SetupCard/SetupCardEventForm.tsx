@@ -710,7 +710,7 @@ export function CompetitionForm() {
     clearCompetitionHubCache()
     storeCompetitiveGenderFilter(gender)
     if (isLeague) {
-      navigate('/competitive')
+      navigate('/competition')
     } else if (id) {
       window.location.assign(`/competitions/${sessionId}`)
     } else {

@@ -19,6 +19,9 @@ export function GamesHomePage({ mode }: { mode: Mode }) {
     if (canonical && canonical !== `${location.pathname}${location.search}${location.hash}`) {
       return <Navigate to={canonical} replace state={location.state} />
     }
+    if (/^\/competitive\/?$/.test(location.pathname) && !location.search) {
+      return <Navigate to={`/competition${location.hash}`} replace state={location.state} />
+    }
     return (
       <GamesHubView
         showPastTab
@@ -33,6 +36,7 @@ export function GamesHomePage({ mode }: { mode: Mode }) {
             userId={user?.id}
             showListTabs={false}
             competitionId={competitionId}
+            thisWeek={competitionId === null}
           />
         }
         pastPanel={

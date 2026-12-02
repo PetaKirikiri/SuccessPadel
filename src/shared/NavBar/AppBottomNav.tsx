@@ -20,7 +20,7 @@ type NavVariant = 'rank' | 'competition'
 type HubKind = 'friendly' | 'competitive'
 
 function isCompetitivePath(path: string): boolean {
-  return path === '/competitive' || path.startsWith('/competitions')
+  return path === '/competition' || path === '/competitive' || path.startsWith('/competitions')
 }
 
 function friendlyViewFromSearch(value: string | null): GamesHubTab {
@@ -58,12 +58,12 @@ const hubConfigs: Record<HubKind, {
     actionLabelKey: 'friendly.addGameFab',
   },
   competitive: {
-    rootPath: '/competitive',
+    rootPath: '/competition',
     labelKey: 'nav.competitive',
     Icon: IconCompetition,
     variant: 'competition',
     isActive: isCompetitivePath,
-    isHome: (path) => path === '/competitive',
+    isHome: (path) => path === '/competition',
     actionPath: '/competitions/new',
     actionLabelKey: 'competition.addCompetitionFab',
   },
@@ -197,7 +197,7 @@ export function AppBottomNav({ embedded = false }: { embedded?: boolean }) {
           <IconFriendly />
           <span className="truncate text-xs leading-tight md:text-sm">{t('nav.friendly')}</span>
         </Link>
-        <Link to="/competitive" className={shellTabClass(competitiveActive, 'competition')}>
+        <Link to="/competition" className={shellTabClass(competitiveActive, 'competition')}>
           <IconCompetition />
           <span className="truncate text-xs leading-tight md:text-sm">{t('nav.competitive')}</span>
         </Link>

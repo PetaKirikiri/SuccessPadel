@@ -70,7 +70,7 @@ export default function ClinicPage() {
     <main className="clinic-offer">
       <section className="clinic-offer__sheet">
         <header className="clinic-offer__topbar">
-          <Link to="/competitive" aria-label={copy.home}>
+          <Link to="/competition" aria-label={copy.home}>
             <img src="/brand/logo-padel.webp" alt="Success Padel Samui" />
           </Link>
           <div className="clinic-offer__top-actions">

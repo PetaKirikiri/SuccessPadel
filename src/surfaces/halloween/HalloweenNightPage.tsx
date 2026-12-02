@@ -47,7 +47,7 @@ export default function HalloweenNightPage() {
   }
   return <main className="halloween-night" data-scroll-y>
     <header className="halloween-night__hero">
-      <Link to="/competitive"><img className="halloween-night__logo" src="/brand/halloween/logo-pumpkin.png" alt="Success Padel Samui" /></Link>
+      <Link to="/competition"><img className="halloween-night__logo" src="/brand/halloween/logo-pumpkin.png" alt="Success Padel Samui" /></Link>
       <p>Saturday 31 October · Success Padel Samui</p>
       <h1>Halloween<br /><em>on court.</em></h1>
       <p>Dress up. Mix it up. Play for the night.</p>
