@@ -530,6 +530,10 @@ html[data-viewport='tv'] .game-card-court-shell .game-card-court-player__name {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+html[data-viewport='tv'] .game-card-courts-grid--duo .game-card-court-shell .game-card-court-player__name {
+  font-size: clamp(16px, min(5.3cqw, 9cqh), 58px);
+}
 html[data-viewport='tv'] .game-card-court-shell .game-card-court-player__avatar {
   width: clamp(34px, min(11cqw, 18cqh), 112px);
   height: clamp(34px, min(11cqw, 18cqh), 112px);
