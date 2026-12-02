@@ -534,6 +534,31 @@ html[data-viewport='tv'] .game-card-court-shell .game-card-court-player__name {
 html[data-viewport='tv'] .game-card-courts-grid--duo .game-card-court-shell .game-card-court-player__name {
   font-size: clamp(16px, min(5.3cqw, 9cqh), 58px);
 }
+
+html[data-viewport='tv'] .game-card-courts-grid--duo .game-card-court-match-wrap > .game-card-court-match-scores {
+  position: absolute;
+  inset: 50% 0 auto;
+  transform: translateY(-50%);
+  z-index: 3;
+  pointer-events: none;
+}
+
+html[data-viewport='tv'] .game-card-courts-grid--duo .game-card-court-match-scores :is(button, select) {
+  pointer-events: auto;
+}
+
+html[data-viewport='tv'] .game-card-courts-grid--duo .game-card-court-match-wrap:has(> .game-card-court-match-scores)::after {
+  top: calc(50% - clamp(3.5rem, 10cqh, 6rem));
+}
+
+html[data-viewport='tv'] .game-card-courts-grid--duo .game-card-court-score-button {
+  min-width: clamp(3.5rem, 13cqw, 7.5rem);
+  min-height: clamp(2.75rem, 12cqh, 6rem);
+}
+
+html[data-viewport='tv'] .game-card-courts-grid--duo .game-card-court-score-button__value {
+  font-size: clamp(1.75rem, min(6cqw, 9cqh), 3.75rem);
+}
 html[data-viewport='tv'] .game-card-court-shell .game-card-court-player__avatar {
   width: clamp(34px, min(11cqw, 18cqh), 112px);
   height: clamp(34px, min(11cqw, 18cqh), 112px);
