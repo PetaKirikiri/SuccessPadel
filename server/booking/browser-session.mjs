@@ -40,7 +40,7 @@ export function claimsOf(token) {
 
 export function beginRemembered(session, role, ownerProof, now) {
   const claims = claimsOf(session.access_token);
-  if (!claims.session_id || !session.refresh_token || !['owner','front_desk'].includes(role)) {
+  if (!claims.session_id || !session.refresh_token || !['owner','front_desk','accountant','partner'].includes(role)) {
     throw new Error('Invalid booking session.');
   }
   return {role, ownerProof, sid:claims.session_id,

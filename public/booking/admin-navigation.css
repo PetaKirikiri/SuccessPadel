@@ -759,3 +759,12 @@ body #court-calendar .calendar-row .court-event[data-member-booking] {
   border-color: #a8d4b7 !important;
   color: #194b34 !important;
 }
+
+body:is([data-booking-role="accountant"], [data-booking-role="partner"]) .content > .page:not(#access-reports),
+body:is([data-booking-role="accountant"], [data-booking-role="partner"]) :is(.sidebar button, .global-actions > :not(.booking-staff-account)) {
+  display: none !important;
+}
+
+#booking-users td:last-child button {
+  margin: 0.2rem;
+}

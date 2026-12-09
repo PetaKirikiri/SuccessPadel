@@ -114,6 +114,7 @@ async function saveBookingMembers(members) {
 
 function lockStaffWorkspace() {
   staffWorkspaceVersion++;
+  document.getElementById('access-reports')?.remove();
   loanRevision = undefined;
   calendarDataset = null;
   bookingSamples = null;
@@ -175,6 +176,16 @@ async function loadStaffWorkspace({afterSignIn = false} = {}) {
     const version = ++staffWorkspaceVersion;
     let roster = await staffRequest(bookingDemo ? undefined : 'workspace');
     if (version !== staffWorkspaceVersion) return;
+    if (roster.role === 'accountant' || roster.role === 'partner') {
+      bookingStaffRole = roster.role;
+      document.body.dataset.bookingRole = roster.role;
+      renderStaffAccount(roster.profile, roster.role);
+      staffAccess.hidden = true;
+      document.body.removeAttribute('data-booking-locked');
+      openAccessReport(roster.role);
+      return;
+    }
+    document.getElementById('access-reports')?.remove();
     if (!bookingDemo) {
       calendarDataset = roster.calendar;
       Object.assign(pricing, roster.rates);
@@ -425,19 +436,27 @@ staffPasswordForm.onsubmit = async event => {
 const setupForm = document.getElementById('kett-account-setup');
 const staffAccessHeading = staffAccess.querySelector('h1');
 const bookingPageTitle = document.title;
-let setupToken = new URLSearchParams(location.hash.slice(1)).get('staff-setup');
-if (setupToken) history.replaceState(history.state, '', location.pathname + location.search);
+const setupParams = new URLSearchParams(location.hash.slice(1));
+let setupToken = setupParams.get('staff-setup');
+let staffInviteToken = !bookingGuest && (setupParams.get('type') === 'invite' || (new URLSearchParams(location.search).get('invite') === '1' && setupParams.get('type') === 'magiclink')) ? setupParams.get('access_token') : null;
+if (setupToken || staffInviteToken) history.replaceState(history.state, '', location.pathname + location.search);
 setupForm.onsubmit = async event => {
   event.preventDefault();
-  const {username, password, confirmation} = setupForm.elements;
+  const {name, username, password, confirmation} = setupForm.elements;
   const submit = setupForm.querySelector('button');
   submit.disabled = true;
   staffError.textContent = '';
   try {
-    await staffRequest('kett-setup', {token:setupToken, username:username.value,
-      password:password.value, confirmation:confirmation.value});
-    staffSignIn.elements.username.value = username.value.trim();
-    setupToken = null;
+    const credentials = {password:password.value, confirmation:confirmation.value};
+    if (staffInviteToken) {
+      const result = await staffRequest('accept-staff-invite', {token:staffInviteToken, name:name.value, ...credentials});
+      staffSignIn.elements.username.value = result.email;
+      staffInviteToken = null;
+    } else {
+      await staffRequest('kett-setup', {token:setupToken, username:username.value, ...credentials});
+      staffSignIn.elements.username.value = username.value.trim();
+      setupToken = null;
+    }
     setupForm.reset();
     setupForm.hidden = true;
     staffAccessHeading.textContent = 'Staff sign-in';
@@ -452,13 +471,18 @@ setupForm.onsubmit = async event => {
 };
 
 async function startBookingWorkspace() {
-  if (setupToken && !bookingDemo) {
+  if ((setupToken || staffInviteToken) && !bookingDemo) {
     staffAccessHeading.textContent = 'Set up your Bookings account';
     document.title = 'Set up your Bookings account · Success Padel';
     staffAccess.hidden = false;
     staffSignIn.hidden = true;
     setupForm.hidden = false;
-    setupForm.elements.username.focus();
+    setupForm.elements.password.minLength = staffInviteToken ? 12 : 14;
+    setupForm.elements.name.disabled = !staffInviteToken;
+    setupForm.elements.name.closest('label').hidden = !staffInviteToken;
+    setupForm.elements.username.disabled = Boolean(staffInviteToken);
+    setupForm.elements.username.closest('label').hidden = Boolean(staffInviteToken);
+    setupForm.elements[staffInviteToken ? 'name' : 'username'].focus();
     return;
   }
   if (bookingDatabaseDemo) {
@@ -492,3 +516,73 @@ if (!bookingGuest) startBookingWorkspace().catch(() => {
 window.addEventListener('pageshow', event => {
   if (event.persisted && !bookingDemo) location.reload();
 });
+
+
+function openAccessReport(role) {
+  document.getElementById('access-reports')?.remove();
+  const accountant = role === 'accountant';
+  const page = memberNode('section', null, 'page active booking-admin-page');
+  page.id = 'access-reports';
+  page.innerHTML = `<header class="booking-page-header"><h1></h1></header>
+    <form class="booking-page-header">
+      <label class="field">From<input name="from" type="date" required></label>
+      <label class="field">To<input name="to" type="date" required></label>
+      <button class="primary">Apply dates</button>
+      <button class="secondary" type="button" hidden>Export CSV</button>
+    </form><output role="alert"></output>
+    <div class="booking-data-table"><table class="table"><thead><tr></tr></thead><tbody></tbody></table></div>`;
+  document.querySelector('.content').append(page);
+  page.querySelector('h1').textContent = accountant ? 'Payments' : 'Business performance';
+  const headers = accountant ? ['Date','Service','Received (THB)','Method','Receipt reference']
+    : ['Date','Received (THB)','Court hours'];
+  page.querySelector('thead tr').append(...headers.map(label => memberNode('th', label)));
+  const form = page.querySelector('form');
+  const error = page.querySelector('output');
+  const apply = form.querySelector('.primary');
+  const download = form.querySelector('.secondary');
+  const today = bangkokToday();
+  form.elements.from.value = today.slice(0, 7)+'-01';
+  form.elements.to.value = today;
+  let cells = [];
+  async function refresh() {
+    apply.disabled = true;
+    download.hidden = true;
+    error.textContent = '';
+    const tbody = page.querySelector('tbody');
+    tbody.replaceChildren();
+    try {
+      const data = await staffRequest('access-report', {from:form.elements.from.value,to:form.elements.to.value});
+      if (!page.isConnected) return;
+      cells = accountant
+        ? data.entries.map(row => [row.date,row.activity,row.amount,
+          {'test-card':'Card','test-qr':'QR code','test-true':'True Pay',chillpay:'ChillPay',cash:'Cash',package:'Package',later:'Pay later'}[row.method] || '',row.reference ?? ''])
+        : data.days.map(row => [row.date,row.received,Number((row.courtMinutes/60).toFixed(2))]);
+      for (const values of cells) tbody.insertRow().append(...values.map(value => memberNode('td', String(value))));
+      if (cells.length === 0) {
+        const empty = tbody.insertRow().insertCell();
+        empty.colSpan = headers.length;
+        empty.textContent = 'No records for these dates';
+      }
+      download.hidden = !accountant || !cells.length;
+    } catch (failure) {
+      error.textContent = failure.message;
+    } finally {
+      apply.disabled = false;
+    }
+  }
+  form.onsubmit = event => {event.preventDefault(); void refresh();};
+  download.onclick = () => {
+    const csvCell = value => {
+      const safe = typeof value === 'string' && /^\s*[=+@-]/.test(value) ? "'" + value : String(value);
+      return '"' + safe.replace(/"/g, '""') + '"';
+    };
+    const csv = [headers, ...cells].map(row => row.map(csvCell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'booking-payments.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  void refresh();
+}

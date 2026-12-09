@@ -74,6 +74,16 @@ export default async function handler(req, res) {
       return send(200, {});
     }
     if (action === 'kett-setup') return await completeKettSetup(body, url, key, send);
+    if (action === 'accept-staff-invite') {
+      if (typeof body.token !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(body.token)) {
+        return send(400, {error:'Open a valid staff invitation.'});
+      }
+      const response = await fetch(url + '/functions/v1/booking-front-desk-password', {
+        method:'POST', headers:{apikey:key, Authorization:'Bearer '+body.token, 'Content-Type':'application/json'},
+        body:JSON.stringify({action:'accept-invite', name:body.name, password:body.password, confirmation:body.confirmation}),
+      });
+      return send(response.status, await response.json());
+    }
     if (action === 'login') {
       if (typeof body.username !== 'string' || typeof body.password !== 'string') {
         return send(400, {error: 'Enter your username and password.'});
@@ -85,6 +95,8 @@ export default async function handler(req, res) {
         ['successpadel', {email:'booking-front-desk@successpadel.local', role:'front_desk'}],
       ]).get(username) ?? (/^[a-z][a-z0-9_-]{2,31}$/.test(username)
         ? {email:'successpadelsamui@gmail.com', role:'owner', chosenUsername:username} : null);
+      const emailLogin = username.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username) && !username.endsWith('.local');
+      if (emailLogin) account = {email:username,role:'front_desk'};
       if (!account?.email) return send(401, {error:'Staff sign-in failed.'});
       let result;
       if (account.chosenUsername) {
@@ -98,9 +110,11 @@ export default async function handler(req, res) {
         }
       }
       const {data, error} = result ?? await client().auth.signInWithPassword({email:account.email, password:body.password});
-      if (error || !data.session || (account.chosenUsername && data.user?.app_metadata?.booking_username !== account.chosenUsername) ||
+      const signedInRole = data.session && !error ? await staffRole(data.session.access_token) : null;
+      if (emailLogin && ['front_desk','accountant','partner'].includes(signedInRole)) account.role = signedInRole;
+      if (error || !data.session || (emailLogin && data.user?.app_metadata?.booking_staff_invite !== 'accepted') || (account.chosenUsername && data.user?.app_metadata?.booking_username !== account.chosenUsername) ||
           (username === 'kett' && data.user?.app_metadata?.booking_username && data.user.app_metadata.booking_username !== username) ||
-          await staffRole(data.session.access_token) !== account.role) {
+          signedInRole !== account.role) {
         return send(401, {error: 'Staff sign-in failed.'});
       }
       const user = data.user;
@@ -134,7 +148,7 @@ export default async function handler(req, res) {
       return expired();
     }
     const role = await staffRole(token);
-    if (!role) return send(403, {error:'Staff access required.'});
+    if (!['owner','front_desk','accountant','partner'].includes(role)) return send(403, {error:'Staff access required.'});
 
     // The token has already been validated by Supabase Auth.
     const claims = claimsOf(token);
@@ -195,6 +209,17 @@ export default async function handler(req, res) {
 
     if (role === 'owner') res.setHeader('X-Booking-Reauth-At', String(ownerUntil));
     if (action === 'session') return send(200, {role});
+    if (role === 'accountant' || role === 'partner') {
+      if (action === 'workspace') return send(200, {
+        role, profile:{name:user.app_metadata?.booking_display_name || 'Account'},
+      });
+      if (action !== 'access-report') return send(403, {error:'This account has read-only report access.'});
+      const response = await fetch(url + '/functions/v1/booking-front-desk-password', {
+        method:'POST', headers:{apikey:key, Authorization:'Bearer '+token, 'Content-Type':'application/json'},
+        body:JSON.stringify({action:'report', from:body.from, to:body.to}),
+      });
+      return send(response.status, await response.json());
+    }
 
     if (action === 'payments-to-review' || action === 'resolve-payment') {
       if (role !== 'owner') return send(403, {error:'Owner access required.'});
@@ -219,7 +244,7 @@ export default async function handler(req, res) {
       const response = await fetch(`${url}/functions/v1/booking-front-desk-password`, {
         method:'POST',
         headers:{apikey:key, Authorization:`Bearer ${token}`, 'Content-Type':'application/json'},
-        body:JSON.stringify(action === 'staff-password' ? {password:body.password} : {action:body.operation, id:body.id, name:body.name, username:body.username, password:body.password}),
+        body:JSON.stringify(action === 'staff-password' ? {password:body.password} : {action:body.operation, id:body.id, role:body.role, name:body.name, email:body.email, username:body.username, password:body.password}),
       });
       return send(response.status, await response.json());
     }

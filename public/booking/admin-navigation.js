@@ -98,14 +98,26 @@ usersHeader.append(memberNode('h1', 'Users & access'), addUser);
 const usersError = memberNode('output');
 usersError.setAttribute('role', 'alert');
 const usersTable = memberNode('div', null, 'booking-data-table');
-usersTable.innerHTML = '<table class="table"><thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Username</th><th scope="col">Action</th></tr></thead><tbody></tbody></table>';
+usersTable.innerHTML = '<table class="table"><thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Username or email</th><th scope="col">Actions</th></tr></thead><tbody></tbody></table>';
 usersPage.append(usersHeader, usersError, usersTable);
 document.querySelector('.content').append(usersPage);
 
+const staffRoleLabels = {owner:'Owner',front_desk:'Front desk',accountant:'Accountant',partner:'Business partner'};
+const permissionLabels = {
+  front_desk:['Bookings', 'Customers', 'Record payments'],
+  accountant:['Booking, package and membership payments', 'Receipt references', 'CSV export'],
+  partner:['Daily receipts', 'Court hours'],
+};
 const userEditor = memberNode('dialog', null, 'modal-back');
 userEditor.setAttribute('aria-labelledby','staff-user-title');
 userEditor.innerHTML = `<form class="modal compact-booking">
   <h2 id="staff-user-title">Add user</h2>
+  <label class="field">Setup method<select name="method"><option value="invite">Email invitation</option><option value="create">Set up manually</option></select></label>
+  <label class="field">Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+  <label class="field">Role<select name="role" required>
+    <option value="front_desk">Front desk</option><option value="accountant">Accountant</option>
+    <option value="partner">Business partner</option></select></label>
+  <div class="staff-permissions" aria-live="polite"><strong>Permissions</strong><ul></ul></div>
   <label class="field">Name<input name="name" maxlength="60" required></label>
   <label class="field">Username<input name="username" autocomplete="off" pattern="[A-Za-z][A-Za-z0-9_\\-]{2,31}" required></label>
   <label class="field">Password<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
@@ -117,17 +129,37 @@ const userForm = userEditor.querySelector('form');
 const userSave = userForm.querySelector('[type="submit"]');
 const userCancel = userForm.querySelector('[type="button"]');
 let staffAccountTarget;
-function openUserEditor(account) {
+let staffAccountOperation;
+function openUserEditor(account, operation = 'reset') {
+  staffAccountOperation = operation;
   staffAccountTarget = account;
   userForm.reset();
   userForm.querySelector('output').textContent = '';
-  userForm.querySelector('h2').textContent = account ? 'Set password for '+account.name : 'Add user';
-  for (const field of ['name', 'username']) {
-    userForm.elements[field].disabled = Boolean(account);
-    userForm.elements[field].closest('label').hidden = Boolean(account);
-  }
+  if (account) userForm.elements.role.value = account.role;
+  const title = {reset:'Set password', 'change-role':'Change role', revoke:'Revoke access'};
+  userForm.querySelector('h2').textContent = account ? title[operation]+' · '+(account.email || account.name) : 'Add user';
+  updateUserFields();
   userEditor.showModal();
 }
+function updateUserFields() {
+  const reset = Boolean(staffAccountTarget);
+  const changeRole = reset && staffAccountOperation === 'change-role';
+  const invite = !reset && userForm.elements.method.value === 'invite';
+  const visibility = {method:!reset,email:invite,role:invite || changeRole,name:!reset && !invite,username:!reset && !invite,password:!invite && (!reset || staffAccountOperation === 'reset')};
+  for (const [field, visible] of Object.entries(visibility)) {
+    userForm.elements[field].disabled = !visible;
+    userForm.elements[field].closest('label').hidden = !visible;
+  }
+  const permissions = userForm.querySelector('.staff-permissions');
+  permissions.hidden = !visibility.role;
+  permissions.querySelector('ul').replaceChildren(
+    ...(permissionLabels[userForm.elements.role.value] || []).map(label => memberNode('li', label)),
+  );
+  userSave.textContent = invite ? 'Send invite' : !reset ? 'Create account' :
+    {reset:'Set password','change-role':'Save role',revoke:'Revoke access'}[staffAccountOperation];
+}
+userForm.elements.method.onchange = updateUserFields;
+userForm.elements.role.onchange = updateUserFields;
 addUser.onclick = () => openUserEditor();
 userCancel.onclick = () => userEditor.close();
 userEditor.addEventListener('cancel', event => { if (userSave.disabled) event.preventDefault(); });
@@ -140,7 +172,7 @@ userForm.onsubmit = async event => {
   try {
     await staffRequest('staff-accounts', {
       ...Object.fromEntries(new FormData(userForm)),
-      operation:staffAccountTarget ? 'reset' : 'create',
+      operation:staffAccountTarget ? staffAccountOperation : userForm.elements.method.value,
       id:staffAccountTarget?.id,
     });
     userEditor.close();
@@ -163,16 +195,33 @@ async function loadStaffAccounts() {
     for (const account of accounts.sort((left,right) =>
       Number(right.role === 'owner')-Number(left.role === 'owner') || left.name.localeCompare(right.name))) {
       const row = body.insertRow();
-      row.insertCell().textContent = account.name;
-      row.insertCell().textContent = account.role === 'owner' ? 'Owner' : 'Front desk';
-      row.insertCell().textContent = account.username || '—';
+      row.insertCell().textContent = account.pending ? 'Invite pending' : account.name;
+      row.insertCell().textContent = staffRoleLabels[account.role];
+      row.insertCell().textContent = account.username || account.email || '—';
       const actions = row.insertCell();
       if (account.shared) actions.append(staffPasswordButton);
-      else if (account.role === 'front_desk' && account.username) {
-        const reset = memberNode('button','Set password','secondary');
-        reset.type = 'button';
-        reset.onclick = () => openUserEditor(account);
-        actions.append(reset);
+      else if (account.role !== 'owner') {
+        const addAction = (label, onclick) => {
+          const button = memberNode('button', label, 'secondary');
+          button.type = 'button';
+          button.onclick = onclick;
+          actions.append(button);
+        };
+        if (account.email) addAction('Change role', () => openUserEditor(account, 'change-role'));
+        if (!account.pending) addAction('Set password', () => openUserEditor(account));
+        if (account.pending) addAction('Resend invite', async event => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          usersError.textContent = '';
+          try {
+            await staffRequest('staff-accounts', {operation:'resend', id:account.id});
+            await loadStaffAccounts();
+          } catch (error) {
+            usersError.textContent = error.message;
+            button.disabled = false;
+          }
+        });
+        addAction('Revoke access', () => openUserEditor(account, 'revoke'));
       }
     }
     if (!accounts.some(account => account.shared)) {
