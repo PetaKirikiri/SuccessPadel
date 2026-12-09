@@ -108,11 +108,14 @@ const permissionLabels = {
   accountant:['Booking, package and membership payments', 'Receipt references', 'CSV export'],
   partner:['Daily receipts', 'Court hours'],
 };
-const userEditor = memberNode('dialog', null, 'modal-back');
+const userEditor = memberNode('dialog', null, 'modal-back staff-user-dialog');
 userEditor.setAttribute('aria-labelledby','staff-user-title');
 userEditor.innerHTML = `<form class="modal compact-booking">
   <h2 id="staff-user-title">Add user</h2>
-  <label class="field">Setup method<select name="method"><option value="invite">Email invitation</option><option value="create">Set up manually</option></select></label>
+  <fieldset class="staff-setup-method" aria-label="Setup method">
+    <label><input type="radio" name="method" value="invite" checked><span>Email invitation</span></label>
+    <label><input type="radio" name="method" value="create"><span>Manual setup</span></label>
+  </fieldset>
   <label class="field">Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
   <label class="field">Role<select name="role" required>
     <option value="front_desk">Front desk</option><option value="accountant">Accountant</option>
@@ -122,7 +125,7 @@ userEditor.innerHTML = `<form class="modal compact-booking">
   <label class="field">Username<input name="username" autocomplete="off" pattern="[A-Za-z][A-Za-z0-9_\\-]{2,31}" required></label>
   <label class="field">Password<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
   <output role="alert"></output>
-  <div class="modal-actions"><button class="secondary" type="button">Cancel</button><button class="primary" type="submit">Save user</button></div>
+  <div class="modal-actions staff-user-actions"><button class="secondary" type="button">Cancel</button><button class="primary" type="submit">Save user</button></div>
 </form>`;
 document.body.append(userEditor);
 const userForm = userEditor.querySelector('form');
@@ -140,12 +143,16 @@ function openUserEditor(account, operation = 'reset') {
   userForm.querySelector('h2').textContent = account ? title[operation]+' · '+(account.email || account.name) : 'Add user';
   updateUserFields();
   userEditor.showModal();
+  const firstField = userForm.querySelector('.field:not([hidden]) :is(input, select)');
+  (firstField || userCancel).focus();
 }
 function updateUserFields() {
   const reset = Boolean(staffAccountTarget);
   const changeRole = reset && staffAccountOperation === 'change-role';
   const invite = !reset && userForm.elements.method.value === 'invite';
-  const visibility = {method:!reset,email:invite,role:invite || changeRole,name:!reset && !invite,username:!reset && !invite,password:!invite && (!reset || staffAccountOperation === 'reset')};
+  const method = userForm.querySelector('.staff-setup-method');
+  method.hidden = method.disabled = reset;
+  const visibility = {email:invite,role:invite || changeRole,name:!reset && !invite,username:!reset && !invite,password:!invite && (!reset || staffAccountOperation === 'reset')};
   for (const [field, visible] of Object.entries(visibility)) {
     userForm.elements[field].disabled = !visible;
     userForm.elements[field].closest('label').hidden = !visible;
@@ -158,7 +165,7 @@ function updateUserFields() {
   userSave.textContent = invite ? 'Send invite' : !reset ? 'Create account' :
     {reset:'Set password','change-role':'Save role',revoke:'Revoke access'}[staffAccountOperation];
 }
-userForm.elements.method.onchange = updateUserFields;
+userForm.querySelector('.staff-setup-method').addEventListener('change', updateUserFields);
 userForm.elements.role.onchange = updateUserFields;
 addUser.onclick = () => openUserEditor();
 userCancel.onclick = () => userEditor.close();

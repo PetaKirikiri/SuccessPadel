@@ -768,3 +768,111 @@ body:is([data-booking-role="accountant"], [data-booking-role="partner"]) :is(.si
 #booking-users td:last-child button {
   margin: 0.2rem;
 }
+
+body dialog.staff-user-dialog {
+  width: min(31rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+body .staff-user-dialog .modal {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+}
+
+.staff-user-dialog [hidden],
+.staff-user-dialog output:empty {
+  display: none !important;
+}
+
+body .staff-user-dialog .modal h2 {
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.staff-setup-method {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-inline-size: 0;
+  margin: 0;
+  padding: .25rem;
+  gap: .25rem;
+  border: 1px solid #e3dced;
+  border-radius: .75rem;
+  background: #f6f3fa;
+}
+
+.staff-setup-method label {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+}
+
+.staff-setup-method input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.staff-setup-method span {
+  display: grid;
+  place-items: center;
+  min-height: 2.5rem;
+  padding: .45rem .35rem;
+  border: 1px solid transparent;
+  border-radius: .55rem;
+  color: #575267;
+  font-size: .875rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.staff-setup-method input:checked + span {
+  border-color: #ded4ee;
+  background: #fff;
+  color: #463181;
+}
+
+.staff-setup-method input:focus-visible + span {
+  outline: 2px solid #463181;
+  outline-offset: 1px;
+}
+
+.staff-user-dialog .field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.staff-user-dialog .staff-permissions {
+  padding: .75rem .875rem;
+  border: 1px solid #e3dced;
+  border-radius: .75rem;
+  background: #faf8fc;
+  color: #463181;
+  font-size: .875rem;
+}
+
+.staff-user-dialog .staff-permissions ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-user-dialog .staff-permissions li {
+  padding: .25rem .5rem;
+  border-radius: .4rem;
+  background: #eee8f7;
+  overflow-wrap: anywhere;
+}
+
+.staff-user-dialog .staff-user-actions {
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid #e3dced;
+}
