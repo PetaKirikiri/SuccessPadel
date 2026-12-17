@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import postcss from 'postcss'
 import cssHasPseudo from 'css-has-pseudo'
 import { tvCssRuntimePlugin } from './scripts/tvCssRuntime.mjs'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin, type PreviewServer, type ViteDevServer } from 'vite'
 import { handleFeedback } from './server/coaching/feedback.mjs'
 import { handleCompetitionPage } from './server/sharing/competitionPage'
 import react from '@vitejs/plugin-react'
@@ -54,8 +54,23 @@ function legacyTvCssPlugin(): Plugin {
   }
 }
 
+function serveBookingCalendar(server: ViteDevServer | PreviewServer) {
+  server.middlewares.use((req, _res, next) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    if (/^\/(?:book|bookings?)\/?$/.test(url.pathname)) {
+      req.url = '/booking/index.html' + url.search
+    }
+    next()
+  })
+}
+
 export default defineConfig({
   plugins: [
+    {
+      name: 'booking-calendar-routes',
+      configureServer: serveBookingCalendar,
+      configurePreviewServer: serveBookingCalendar,
+    },
     {
       name: 'competition-share-metadata',
       configureServer(server) {
