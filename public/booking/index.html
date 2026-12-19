@@ -195,6 +195,7 @@ sidebar.innerHTML = `
   if (bookingGuest && !['dashboard','pilates','shop'].includes(button.dataset.section)) return;
   if (button.dataset.section === 'sales' && bookingStaffRole !== 'owner') return;
   if(button.dataset.section!=='coaches')sidebar.querySelector('[data-section="coaches"]').setAttribute('aria-expanded','false');
+  window.bookingCustomerAccount?.close();
   for (const item of sidebar.querySelectorAll('[data-section]')) {
     const current = item === button;
     item.classList.toggle('active', current);
@@ -256,7 +257,7 @@ function drawMembers(){
   if(!member.deleted){
     person.type='button';
     person.setAttribute('aria-label','View '+member.name);
-    person.setAttribute('aria-haspopup','dialog');
+    person.setAttribute('aria-controls','customer-profile');
     row.classList.add('customer-row');
   }
   const photo=memberPhotoSource(member);if(photo){const img=document.createElement('img');img.src=photo;img.alt=`${member.name} profile picture`;img.className='member-photo';person.append(img);}else{person.append(memberNode('span',member.name.trim().split(/\s+/).map(n=>n[0]).slice(0,2).join('').toUpperCase(),'member-photo member-initials'));}
@@ -266,7 +267,7 @@ function drawMembers(){
   const lateCancellations=cancellations.filter(booking=>booking.late===true).length;
   if(lateCancellations)identity.append(memberNode('small',lateCancellations+' late cancellation'+(lateCancellations===1?'':'s'),'customer-meta'));
   const contact=memberNode('td');for(const [label,value]of [['Phone',member.phone],['Email',member.email],['LINE ID',member.line],['WhatsApp',member.whatsapp]])if(value)contact.append(memberNode('div',`${label}: ${value}`));if(!contact.childNodes.length)contact.textContent='Not set';row.append(contact,memberNode('td',memberDate(member.signup)),memberNode('td',memberDate(expires)));
-  const actions=memberNode('td');const edit=memberNode('button','Edit','secondary');edit.type='button';edit.setAttribute('aria-label',`Edit ${member.name}`);edit.onclick=()=>openMember(member.id);
+  const actions=memberNode('td');const edit=memberNode('button','Edit','secondary');edit.type='button';edit.setAttribute('aria-label',`Edit ${member.name}`);edit.onclick=()=>window.bookingCustomerAccount ? window.bookingCustomerAccount.open(member.id,true) : openMember(member.id);
   if(member.deleted){
     edit.textContent='Restore';edit.setAttribute('aria-label','Restore '+member.name);
     edit.onclick=()=>setCustomerDeleted(member.id,false);
@@ -289,18 +290,20 @@ const memberModal=document.createElement('dialog');memberModal.className='modal-
 <div class="field full" id="member-paymentHistory" hidden></div>
 <section class="field full" id="member-cancellationHistory" aria-label="Cancellation history" hidden></section>
 </div><p id="member-feedback" role="status"></p><div class="modal-actions"><button type="button" class="secondary" id="member-cancel">Cancel</button><button type="submit" class="primary" id="member-save">Save</button></div></form>`;document.body.append(memberModal);
+const memberForm=memberModal.querySelector('form');
+const memberFormInline=()=>memberForm.parentElement!==memberModal;
 const memberField=id=>document.getElementById('member-'+id);let editingMember=null,memberPhoto='',photoVersion=0,photoLoading=false;
 function previewMemberPhoto(){memberField('preview').hidden=!memberPhoto;memberField('remove-photo').hidden=!memberPhoto;if(memberPhoto)memberField('preview').src=memberPhoto;else memberField('preview').removeAttribute('src');}
 async function setCustomerDeleted(id,deleted){
   const next=memberRecords.map(member=>member.id===id?{...member,deleted}:member);
   try{await saveBookingMembers(next)}
   catch{
-    const error=memberModal.open?memberField('feedback'):customerDeleteError;
+    const error=memberModal.open||memberFormInline()?memberField('feedback'):customerDeleteError;
     error.textContent='Could not update customer.';
     return;
   }
   memberRecords=next;
-  if(memberModal.open)closeMember();
+  if((memberModal.open||memberFormInline()) && editingMember===id)closeMember();
   drawMembers();
 }
 const deleteCustomerButton=memberNode('button','Delete customer','secondary delete-customer');
@@ -326,8 +329,14 @@ deleteCustomerButton.onclick=()=>{
   deleteCustomerDialog.returnValue='';
   deleteCustomerDialog.showModal();
 };
-function closeMember(){photoVersion++;memberModal.close();}
-function openMember(id){editingMember=id||null;deleteCustomerButton.hidden=!editingMember;const member=memberRecords.find(m=>m.id===id)||{};photoVersion++;photoLoading=false;memberField('save').disabled=false;memberField('name').value=member.name||'';for(const field of ['phone','email','line','whatsapp'])memberField(field).value=member[field]||'';memberField('type').value=member.type||'Member';memberField('signup').value=member.signup||'';memberField('expiry').value=memberExpiry(member);loadMembershipFields(member);loadCustomerCancellationHistory(id);memberField('photo').value='';memberPhoto=memberPhotoSource(member);previewMemberPhoto();memberField('feedback').textContent='';memberModal.showModal();memberField('name').focus();}
+function closeMember(){
+  photoVersion++;
+  if(memberFormInline()){
+    memberModal.append(memberForm);
+    memberForm.dispatchEvent(new Event('profile-edit-end'));
+  }else memberModal.close();
+}
+function openMember(id){editingMember=id||null;deleteCustomerButton.hidden=!editingMember;const member=memberRecords.find(m=>m.id===id)||{};photoVersion++;photoLoading=false;memberField('save').disabled=false;memberField('name').value=member.name||'';for(const field of ['phone','email','line','whatsapp'])memberField(field).value=member[field]||'';memberField('type').value=member.type||'Member';memberField('signup').value=member.signup||'';memberField('expiry').value=memberExpiry(member);loadMembershipFields(member);loadCustomerCancellationHistory(id);memberField('photo').value='';memberPhoto=memberPhotoSource(member);previewMemberPhoto();memberField('feedback').textContent='';if(!memberFormInline())memberModal.showModal();memberField('name').focus();}
 function loadCustomerCancellationHistory(id) {
   const history = memberField('cancellationHistory');
   const cancellations = customerCancellations(id)
@@ -372,12 +381,17 @@ memberField('signup').oninput=()=>{memberField('expiry').value=membershipExpiry(
 memberField('expiry').oninput=updateMembershipMonths;
 memberField('photo').onchange=()=>{const file=memberField('photo').files[0];const version=++photoVersion;photoLoading=false;memberField('save').disabled=false;if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024){memberField('feedback').textContent='Choose a JPG, PNG or WebP image smaller than 2 MB.';memberField('photo').value='';return;}const reader=new FileReader();photoLoading=true;memberField('save').disabled=true;reader.onload=()=>{if(version!==photoVersion)return;memberPhoto=String(reader.result);photoLoading=false;memberField('save').disabled=false;memberField('feedback').textContent='';previewMemberPhoto();};reader.onerror=()=>{if(version!==photoVersion)return;photoLoading=false;memberField('save').disabled=false;memberField('feedback').textContent='Could not read that picture. Please try again.';};reader.readAsDataURL(file);};
 memberField('remove-photo').onclick=()=>{photoVersion++;photoLoading=false;memberField('save').disabled=false;memberPhoto='';memberField('photo').value='';previewMemberPhoto();};
-memberField('close').onclick=closeMember;memberField('cancel').onclick=closeMember;memberModal.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeMember();}});
+memberField('close').onclick=closeMember;memberField('cancel').onclick=closeMember;memberForm.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeMember();}});
 document.getElementById('add-member').onclick=()=>openMember();
-memberModal.querySelector('form').onsubmit=async event=>{event.preventDefault();if(photoLoading)return;const name=memberField('name').value.trim(),signup=memberField('signup').value,type=memberField('type').value;const services=Array.from(memberModal.querySelectorAll('[data-customer-service]:checked')).map(input=>input.value);if(!name||(type==='Member'&&(!memberField('expiry').value||(signup&&memberField('expiry').value<signup)))||!services.length){memberField('feedback').textContent='Enter a name, activity, and valid membership expiry if applicable.';return;}if(type==='Member'&&!services.includes('padel'))services.push('padel');const member={id:editingMember||`member-${Date.now()}-${Math.random().toString(36).slice(2)}`,name,signup:type==='Member'?signup:'',photo:memberPhoto,type,services};
+memberForm.onsubmit=async event=>{event.preventDefault();if(photoLoading||savingBookingMembers)return;const editingId=editingMember;const name=memberField('name').value.trim(),signup=memberField('signup').value,type=memberField('type').value;const services=Array.from(memberForm.querySelectorAll('[data-customer-service]:checked')).map(input=>input.value);if(!name||(type==='Member'&&(!memberField('expiry').value||(signup&&memberField('expiry').value<signup)))||!services.length){memberField('feedback').textContent='Enter a name, activity, and valid membership expiry if applicable.';return;}if(type==='Member'&&!services.includes('padel'))services.push('padel');const member={id:editingMember||`member-${Date.now()}-${Math.random().toString(36).slice(2)}`,name,signup:type==='Member'?signup:'',photo:memberPhoto,type,services};
 member.membershipExpiry=type==='Member'?memberField('expiry').value:'';
 for(const field of membershipDetailFields)member[field]=memberField(field).value.trim();
-for(const field of ['phone','email','line','whatsapp'])member[field]=memberField(field).value.trim();const next=editingMember?memberRecords.map(m=>m.id===editingMember?{...m,...member}:m):[...memberRecords,member];try{await saveBookingMembers(next);}catch(err){memberField('feedback').textContent=err.message||'Could not save customer.';return;}memberRecords=next;membersSearch.value='';drawMembers();closeMember();};
+for(const field of ['phone','email','line','whatsapp'])member[field]=memberField(field).value.trim();const next=editingMember?memberRecords.map(m=>m.id===editingMember?{...m,...member}:m):[...memberRecords,member];try{await saveBookingMembers(next);}catch(err){if(editingId===editingMember)memberField('feedback').textContent=err.message||'Could not save customer.';return;}
+  memberRecords=next;
+  if(!editingId)membersSearch.value='';
+  drawMembers();
+  if(editingId===editingMember)closeMember();
+};
 membersSearch.addEventListener('input',drawMembers);drawMembers();
 const bookingIconPaths={
   later:'M12 8v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
@@ -4308,5 +4322,5 @@ body .sales-register .sales-totals[hidden]{display:none}
 body dialog .member-editor{max-height:90dvh;overflow:auto}
 #member-monthsRemaining{align-self:center;padding:8px;background:#f5f2fa;border-radius:6px}
 .report-categories:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.booking-dialog label[hidden]{display:none}
-</style><script src="/booking/booking-staff.js?v=customer-balance1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=calendar-coaching"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=6"></script><link rel="stylesheet" href="/booking/customer-account.css">
-<script type="module" src="/booking/customer-account.js"></script></body></html>
+</style><script src="/booking/booking-staff.js?v=customer-balance1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=calendar-coaching"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=6"></script><link rel="stylesheet" href="/booking/customer-account.css?v=profile2">
+<script type="module" src="/booking/customer-account.js?v=profile2"></script></body></html>

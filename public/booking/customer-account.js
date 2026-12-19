@@ -5,141 +5,193 @@ if (!bookingGuest) setupCustomerAccounts();
 
 function setupCustomerAccounts() {
   const allowed = () => ['owner','front_desk'].includes(bookingStaffRole);
-  const account = memberNode('dialog',null,'modal-back customer-account');
+  const account = memberNode('article',null,'customer-account');
+  account.id='customer-profile';
+  account.hidden=true;
   account.setAttribute('aria-labelledby','account-name');
-  account.innerHTML = `<div class="modal">
-    <button type="button" class="close" aria-label="Close customer">×</button>
-    <header><div class="account-photo"></div><div><h2 id="account-name"></h2><div class="account-meta"></div></div></header>
-    <div class="account-contact"><div></div><button type="button" class="account-link">Edit details</button></div>
-    <section class="account-loyalty" aria-label="Loyalty card"></section>
-    <section class="account-packages">
-      <div class="account-heading"><h3>Packages</h3><button type="button" class="account-link">+ Existing package</button></div>
-      <div class="account-list"></div>
-    </section>
-  </div>`;
-  const editor = memberNode('dialog',null,'modal-back balance-editor');
-  editor.setAttribute('aria-labelledby','balance-title');
-  editor.innerHTML = `<form class="modal">
-    <h2 id="balance-title"></h2><div class="account-meta"></div>
+  account.innerHTML = `<button type="button" class="account-back" aria-label="Back to customers">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Customers
+    </button>
+    <header class="account-identity">
+      <div class="account-photo"></div>
+      <div><h1 id="account-name" tabindex="-1"></h1><div class="account-membership"></div></div>
+      <button type="button" class="account-edit">Edit details</button>
+    </header>
+    <div class="account-details"></div>
+    <div class="account-overview">
+      <dl class="account-contact"></dl>
+      <div class="account-notice balance-error" role="alert"></div>
+      <section class="account-packages">
+        <div class="account-heading"><h2>Packages</h2><button type="button" class="account-link">+ Existing package</button></div>
+        <div class="account-list"></div>
+      </section>
+      <section class="account-loyalty" aria-label="Loyalty card"></section>
+    </div>`;
+  customerPage.append(account);
+  const name=account.querySelector('h1');
+  const editButton=account.querySelector('.account-edit');
+  const loyalty=account.querySelector('.account-loyalty');
+  const list=account.querySelector('.account-list');
+  const notice=account.querySelector('.account-notice');
+  const form=memberNode('form',null,'balance-editor');
+  form.setAttribute('aria-labelledby','balance-title');
+  form.innerHTML=`<h3 id="balance-title" tabindex="-1"></h3>
     <div class="balance-fields"></div>
     <div class="balance-error" role="alert"></div>
-    <div class="balance-actions"><button type="button" class="secondary">Cancel</button><button type="submit" class="primary">Save</button></div>
-  </form>`;
-  document.body.append(account,editor);
-  const loyalty = account.querySelector('.account-loyalty');
-  const list = account.querySelector('.account-list');
-  const form = editor.querySelector('form');
-  const fields = form.querySelector('.balance-fields');
-  const error = form.querySelector('.balance-error');
-  let currentId, generation = 0, saving = false;
-  const member = () => memberRecords.find(m => !m.deleted && m.id === currentId);
-  const active = version => version === generation && account.open && allowed() && !!member();
+    <div class="balance-actions"><button type="button" class="secondary">Cancel</button><button type="submit" class="primary">Save</button></div>`;
+  const fields=form.querySelector('.balance-fields');
+  const error=form.querySelector('.balance-error');
+  let currentId, generation=0, saving=false, directoryScroll, editorTrigger;
+  const member=()=>memberRecords.find(m=>!m.deleted && m.id===currentId);
+  const active=version=>version===generation && !account.hidden && allowed() && !!member();
 
   function action(label, fn, accessibleName) {
-    const button = memberNode('button',label,'account-link');
-    button.type = 'button';
-    button.onclick = fn;
+    const button=memberNode('button',label,'account-link');
+    button.type='button';
+    button.onclick=fn;
     if (accessibleName) button.setAttribute('aria-label',accessibleName);
     return button;
   }
-  function close() {
+
+  function clearProfileHistory() {
+    if (!history.state?.customerProfile) return;
+    const state={...history.state};
+    delete state.customerProfile;
+    history.replaceState(state,'');
+  }
+  // A full reload starts in the directory, even if the previous view was a profile.
+  clearProfileHistory();
+
+  function open(id, edit=false, fromHistory=false) {
+    if (!allowed() || !customerPage.classList.contains('active') || !account.hidden || saving) return;
+    currentId=id;
+    if (!member()) return;
+    directoryScroll={top:window.scrollY, left:customerPage.querySelector('.table-wrap').scrollLeft};
+    if (!fromHistory) history.pushState({...history.state,customerProfile:id},'');
+    customerPage.classList.add('show-profile');
+    account.hidden=false;
+    render();
+    window.scrollTo(0,0);
+    name.focus({preventScroll:true});
+    if (edit) editDetails();
+  }
+  function close(restore=false) {
+    if (account.hidden) return;
+    const id=currentId;
     generation++;
-    currentId = null;
-    if (editor.open) editor.close();
-    if (account.open) account.close();
-    account.querySelector('.account-contact + .balance-error')?.remove();
+    currentId=null;
+    if (memberFormInline()) closeMember();
+    closeEditor(false);
+    account.hidden=true;
+    customerPage.classList.remove('show-profile');
+    name.textContent='';
+    account.querySelector('.account-photo').replaceChildren();
+    account.querySelector('.account-membership').textContent='';
+    account.querySelector('.account-contact').replaceChildren();
+    notice.textContent='';
     loyalty.replaceChildren();
     list.replaceChildren();
+    clearProfileHistory();
+    if (restore) {
+      const row=Array.from(document.querySelectorAll('#member-rows tr')).find(row=>row.dataset.memberId===id);
+      (row?.querySelector('.member-person') || customerNav).focus({preventScroll:true});
+      customerPage.querySelector('.table-wrap').scrollLeft=directoryScroll.left;
+      window.scrollTo(0,directoryScroll.top);
+    }
   }
-  window.bookingCustomerAccount = {close};
-  account.querySelector('.close').onclick = close;
-  account.oncancel = () => close();
-  form.querySelector('.secondary').onclick = () => editor.close();
-  editor.oncancel = event => { if (saving) event.preventDefault(); };
-
-  document.getElementById('member-rows').addEventListener('click',event => {
-    const row = event.target.closest('.customer-row');
-    if (!allowed() || !row || event.target.closest('button:not(.member-person),label,input,a,select,textarea')) return;
-    currentId = row.dataset.memberId;
-    if (!member()) return;
-    account.showModal();
-    render();
-    account.scrollTop = 0;
+  function back() {
+    if (history.state?.customerProfile===currentId) history.back();
+    else close(true);
+  }
+  window.bookingCustomerAccount={open,close};
+  window.addEventListener('popstate',event=>{
+    if (event.state?.customerProfile) open(event.state.customerProfile,false,true);
+    else close(true);
   });
-  function editDetails(phone = false) {
-    const version = generation;
+  account.querySelector('.account-back').onclick=back;
+  account.addEventListener('keydown',event=>{
+    if (event.key!=='Escape' || event.defaultPrevented || saving) return;
+    event.preventDefault();
+    if (form.isConnected) closeEditor();
+    else back();
+  });
+  document.getElementById('member-rows').addEventListener('click',event=>{
+    const row=event.target.closest('.customer-row');
+    if (!row || event.target.closest('button:not(.member-person),label,input,a,select,textarea')) return;
+    open(row.dataset.memberId);
+  });
+
+  function editDetails(phone=false) {
+    if (saving || form.isConnected) return;
+    account.querySelector('.account-details').append(memberForm);
     openMember(currentId);
     if (phone) memberField('phone').focus();
-    memberModal.addEventListener('close',() => {
-      if (version !== generation) return;
-      if (active(version)) render();
-      else close();
-    },{once:true});
   }
-  account.querySelector('.account-contact button').onclick = () => editDetails();
-  account.querySelector('.account-packages button').onclick = () => editPackage();
+  memberForm.addEventListener('profile-edit-end',()=>{
+    if (!currentId) return;
+    if (!member()) return back();
+    render();
+    editButton.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  });
+  editButton.onclick=()=>editDetails();
+  const addPackage=account.querySelector('.account-packages button');
+  addPackage.onclick=()=>editPackage();
 
   function render() {
-    const customer = member();
-    const status = customerMembership(customer);
-    const expiry = memberExpiry(customer);
-    const membership = status === 'regular' ? 'Non-member' :
-      (status === 'expired' ? 'Expired' : 'Padel member') + (expiry ? ' · '+memberDate(expiry) : '');
+    const customer=member();
+    const status=customerMembership(customer);
+    const expiry=memberExpiry(customer);
+    const membership=status==='regular'?'Non-member':status==='expired'?'Membership expired':'Padel member';
     account.querySelector('.account-photo').replaceChildren(portrait(customer.name,false,customer.id));
-    account.querySelector('h2').textContent = customer.name;
-    account.querySelector('.account-meta').textContent = [customer.nickname,membership,customer.cardNumber].filter(Boolean).join(' · ');
-    const contact = account.querySelector('.account-contact div');
-    const details = [customer.phone,customer.email,customer.line && 'LINE '+customer.line,customer.whatsapp && 'WhatsApp '+customer.whatsapp].filter(Boolean);
-    contact.replaceChildren(...(details.length ? details : ['No contact details']).map(value => memberNode('span',value)));
-    loadLoyalty(++generation);
+    name.textContent=customer.name;
+    account.querySelector('.account-membership').textContent=[membership,customer.cardNumber && 'No. '+customer.cardNumber].filter(Boolean).join(' · ');
+    const contact=account.querySelector('.account-contact');
+    contact.replaceChildren();
+    for (const [label,value] of [
+      ['Nickname',customer.nickname],['Phone',customer.phone || '—'],['Email',customer.email],
+      ['LINE ID',customer.line],['WhatsApp',customer.whatsapp],
+      ['Member since',status!=='regular' && customer.signup && memberDate(customer.signup)],
+      [status==='expired'?'Expired':'Membership expires',status!=='regular' && expiry && memberDate(expiry)],
+    ]) {
+      if (!value) continue;
+      const pair=memberNode('div');
+      pair.append(memberNode('dt',label),memberNode('dd',value));
+      contact.append(pair);
+    }
     renderPackages();
+    loadLoyalty(++generation);
   }
 
+  function loyaltyRow(value,button) {
+    loyalty.replaceChildren(memberNode('h2','Loyalty card'),memberNode('span',value));
+    if (button) loyalty.append(button);
+  }
   async function loadLoyalty(version) {
-    const customer = member();
+    const customer=member();
     loyalty.removeAttribute('aria-busy');
-    const heading = memberNode('div',null,'account-heading');
-    heading.append(memberNode('h3','Loyalty card'));
-    loyalty.replaceChildren(heading);
-    if (!customer.name.trim() || !phoneKey(customer.phone) || phoneMatches(memberRecords,customer.phone).length !== 1) {
-      const missing = !phoneKey(customer.phone);
-      heading.append(action(missing?'Add phone':'Edit details',() => editDetails(true)));
-      loyalty.append(memberNode('div',missing?'Valid phone required':'Check customer name and shared phone number.','account-meta'));
+    if (!customer.name.trim() || !phoneKey(customer.phone) || phoneMatches(memberRecords,customer.phone).length!==1) {
+      const missing=!phoneKey(customer.phone);
+      loyaltyRow(missing?'Valid phone required':'Check customer name and shared phone number.',
+        action(missing?'Add phone':'Edit details',()=>editDetails(true)));
       return;
     }
+    loyaltyRow('—');
     loyalty.setAttribute('aria-busy','true');
     try {
-      const card = await staffRequest('loyalty-customer',{customerId:customer.id});
+      const card=await staffRequest('loyalty-customer',{customerId:customer.id});
       if (active(version)) renderLoyalty(card);
     } catch (failure) {
       if (!active(version)) return;
-      heading.append(action('Retry',() => loadLoyalty(++generation)));
-      loyalty.append(memberNode('div',failure.message,'balance-error'));
+      loyaltyRow(failure.message,action('Retry',()=>loadLoyalty(++generation)));
     } finally {
-      if (version === generation) loyalty.removeAttribute('aria-busy');
+      if (version===generation) loyalty.removeAttribute('aria-busy');
     }
   }
 
   function renderLoyalty(card) {
-    const heading = memberNode('div',null,'account-heading');
-    heading.append(memberNode('h3','Loyalty card'),action('Edit',() => editLoyalty(card),'Edit loyalty card'));
-    const totals = memberNode('div',null,'account-totals');
-    const stamps = memberNode('span',card.stamps+' / 10 stamps');
-    const free = memberNode('strong',card.freePlays+(card.freePlays===1?' free play':' free plays'));
-    totals.append(stamps,free);
-    const balls = memberNode('div',null,'account-stamps');
-    balls.setAttribute('aria-hidden','true');
-    for (let i=1;i<=10;i++) {
-      const ball = memberNode('span',String(i));
-      if (i<=card.stamps) {
-        ball.className='stamped';
-        ball.innerHTML='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4Q19 16 5 28M27 4Q13 16 27 28"/></svg>';
-      }
-      balls.append(ball);
-    }
-    loyalty.replaceChildren(heading,totals,balls);
-    const scanned = card.scanned && new Date(card.scanned).toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric'});
-    if (card.ref) loyalty.append(memberNode('div',['#'+card.ref,scanned && 'Last scan '+scanned].filter(Boolean).join(' · '),'account-meta'));
+    const free=card.freePlays ? ' · '+card.freePlays+(card.freePlays===1?' free play':' free plays') : '';
+    loyaltyRow(card.stamps+'/10 stamps'+free,action('Edit',()=>editLoyalty(card),'Edit loyalty card'));
   }
 
   function renderPackages() {
@@ -157,46 +209,57 @@ function setupCustomerAccounts() {
       info.append(memberNode('b',title),memberNode('div',dates,'account-meta'));
       row.append(addOnIcon(pack.kind.startsWith('padel')?'padel':'pilates'), info,
         memberNode('strong',remainingPackage(pack)+' / '+pack.count+' left'),
-        action('Edit',() => editPackage(pack),'Edit '+title+' '+memberDate(pack.expires)));
+        action('Edit',() => editPackage(pack,row),'Edit '+title+' '+memberDate(pack.expires)));
       list.append(row);
     }
   }
 
-  function openEditor(title, submit) {
-    const version = generation;
-    const revision = calendarDataset?.revision;
-    form.querySelector('h2').textContent = title;
-    form.querySelector('.account-meta').textContent = member().name;
-    error.textContent = '';
-    form.inert = false;
-    form.onsubmit = async event => {
+  function closeEditor(restore=true) {
+    form.remove();
+    fields.replaceChildren();
+    form.onsubmit=null;
+    account.classList.remove('editing-balance');
+    if (restore) (editorTrigger?.isConnected ? editorTrigger : name).focus({preventScroll:true});
+    editorTrigger=null;
+  }
+  form.querySelector('.secondary').onclick=()=>closeEditor();
+
+  function openEditor(title, target, submit) {
+    const version=generation;
+    const revision=calendarDataset?.revision;
+    editorTrigger=target.querySelector('button');
+    form.querySelector('h3').textContent=title;
+    error.textContent='';
+    form.inert=false;
+    form.onsubmit=async event=>{
       event.preventDefault();
       if (!active(version) || saving) return;
-      saving = true;
-      form.inert = true;
-      error.textContent = '';
+      saving=true;
+      form.inert=true;
+      error.textContent='';
       try {
         await submit(version,revision);
-        if (active(version)) editor.close();
+        if (active(version)) closeEditor();
       } catch (failure) {
         if (!active(version)) return;
         if (failure.status===409 || revision!==calendarDataset?.revision) {
-          editor.close();
+          closeEditor();
           render();
-          const notice = memberNode('div','Balances changed. Check the latest amounts before editing.','balance-error');
-          notice.setAttribute('role','alert');
-          account.querySelector('.account-contact').after(notice);
-          account.scrollTop=0;
+          notice.textContent='Balances changed. Check the latest amounts before editing.';
+          notice.scrollIntoView({block:'nearest'});
         } else {
-          error.textContent = calendarSaveMessage(failure,'Could not save balance.');
+          error.textContent=calendarSaveMessage(failure,'Could not save balance.');
         }
       } finally {
-        saving = false;
-        form.inert = false;
+        saving=false;
+        form.inert=false;
       }
     };
-    account.querySelector('.account-contact + .balance-error')?.remove();
-    editor.showModal();
+    notice.textContent='';
+    account.classList.add('editing-balance');
+    target.after(form);
+    form.querySelector('h3').focus({preventScroll:true});
+    form.scrollIntoView({block:'nearest'});
   }
 
   function counter(label, value, max) {
@@ -237,7 +300,11 @@ function setupCustomerAccounts() {
       }
       update();
     };
-    openEditor('Loyalty card',async version => {
+    if (card.ref) {
+      const scanned=card.scanned && new Date(card.scanned).toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric'});
+      fields.append(memberNode('div',['#'+card.ref,scanned && 'Last scan '+scanned].filter(Boolean).join(' · '),'account-meta'));
+    }
+    openEditor('Edit loyalty card',loyalty,async version => {
       const result = await staffRequest('loyalty-adjust',{
         customerId:currentId,phone:member().phone,expectedVersion:card.version,
         stamps:stamps.valueAsNumber,freePlays:free.valueAsNumber,
@@ -246,7 +313,7 @@ function setupCustomerAccounts() {
     });
   }
 
-  function editPackage(pack) {
+  function editPackage(pack,row) {
     fields.replaceChildren();
     const records = calendarDataset?.records ?? {
       'success-padel-bookings':storedRows('success-padel-bookings'),
@@ -287,7 +354,7 @@ function setupCustomerAccounts() {
       };
     } else fields.append(memberNode('div','Expires '+memberDate(pack.expires),'account-meta'));
     const id=pack?.id || 'package-'+crypto.randomUUID();
-    openEditor(pack ? packageProducts[pack.kind]?.name || 'Package' : 'Add existing package', async (version,revision) => {
+    openEditor(pack ? 'Edit '+(packageProducts[pack.kind]?.name || 'package') : 'Add existing package',row || addPackage.parentElement, async (version,revision) => {
       if (revision !== calendarDataset?.revision) throw Error('Calendar changed.');
       const updated = pack ? {...pack} : {id,memberId:currentId,kind:kind.value,count:packageProducts[kind.value].count,imported:true};
       if (updated.imported) {
