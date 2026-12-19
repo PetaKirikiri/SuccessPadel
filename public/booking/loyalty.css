@@ -32,3 +32,15 @@ body .sidebar [data-section="loyalty"]{--nav-icon:url("data:image/svg+xml,%3Csvg
 #loyalty .loyalty-courts b,#loyalty .loyalty-hours select{min-height:48px;font-size:16px}
 #loyalty .loyalty-courts b{display:grid;place-items:center;padding:0}
 #loyalty input:checked+b,#loyalty .loyalty-hours select:has(option:checked:not([value=""])){background:var(--green);color:white}
+
+#loyalty .loyalty-contact{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#loyalty .loyalty-contact button{min-height:44px}
+#loyalty .primary:disabled{opacity:.5;cursor:not-allowed}
+
+#loyalty .loyalty-records{display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#loyalty #holder-count{font-size:.85em;color:var(--muted)}
+#loyalty .loyalty-records .table-wrap{max-height:360px;overflow:auto}
+#loyalty #holders td{white-space:nowrap}
+#loyalty #holders progress{width:72px;vertical-align:middle;accent-color:var(--green)}
+#loyalty .reward-ready{color:#07664e;font-weight:700}
+#loyalty form [hidden]{display:none!important}

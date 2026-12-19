@@ -1,3 +1,4 @@
+import {duplicatePhones} from '../public/booking/customer-phone.js';
 import {bookingLoyalty} from '../server/booking/loyalty.mjs';
 import {applyLessonChanges,sendLessonNotices} from '../server/booking/lesson-events.mjs';
 const lineTestMemberId = 'padel-card-012';
@@ -359,6 +360,16 @@ export default async function handler(req, res) {
           new Set(members.map(member => member.id)).size !== members.length ||
           !Number.isInteger(revision) || revision < 0 || revision >= 2147483647) {
         return send(400, {error:'Invalid member records.'});
+      }
+      // Keep existing shared numbers editable, but never add another ID to a duplicate group.
+      const duplicates=duplicatePhones(members);
+      if(duplicates.length){
+        const {data:prior,error:readError}=await db.from('booking_member_roster').select('members,revision').eq('id',1).single();
+        if(readError||!prior)return send(503,{error:'Could not check phone numbers.'});
+        if(prior.revision!==revision)return send(409,{error:'Customers changed. Reload and try again.'});
+        const existing=new Map(duplicatePhones(prior.members));
+        if(duplicates.some(([phone,ids])=>ids.some(id=>!existing.get(phone)?.includes(id))))
+          return send(409,{error:'Phone already in use. Select the existing customer.'});
       }
       const {data, error} = await db.from('booking_member_roster').update({members:bookingNotificationPreferences(members), revision:revision+1})
         .eq('id',1).eq('revision',revision).select('revision').maybeSingle();
