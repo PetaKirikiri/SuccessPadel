@@ -12,8 +12,8 @@
 }
 #customers .member-person:is(:hover,:focus-visible) b { color:var(--admin-primary); text-decoration:underline; }
 
+#customer-profile[hidden], #customer-profile [hidden] { display:none !important; }
 #customers.show-profile > :is(.booking-page-header,.customer-directory),
-#customer-profile[hidden], #customer-profile [hidden],
 #customer-profile:has(.member-editor) :is(.account-overview,.account-edit),
 #customer-profile .member-editor :is(#member-close,#member-editor-title,.member-form-section:first-child) {
   display:none;
@@ -38,6 +38,27 @@
 #customer-profile .account-identity {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:16px;
 }
+#customer-profile .account-photo {
+  display:grid; position:relative; border:0; padding:0; border-radius:50%; background:none; box-shadow:none;
+}
+#customer-profile .account-photo:not(:disabled):hover { box-shadow:0 0 0 3px #ddd5fa; }
+#customer-profile .account-camera {
+  position:absolute; bottom:-2px; right:-2px; width:27px; height:27px; border-radius:50%;
+  display:grid; place-items:center; border:2px solid white; background:var(--admin-primary); color:white;
+}
+#customer-profile .account-photo:disabled { cursor:default; opacity:1; }
+#customer-profile .account-photo:disabled .account-camera { display:none; }
+#account-photo-editor {
+  display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin:18px 0 0;
+  padding:14px; border:1px solid var(--admin-line); border-radius:12px; background:var(--admin-header);
+}
+#account-photo-editor .photo-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+#account-photo-editor .photo-actions button { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+#account-photo-editor img { width:112px; height:112px; border-radius:50%; object-fit:cover; }
+#account-photo-editor video { width:min(100%,300px); aspect-ratio:1; object-fit:cover; border-radius:10px; background:#181827; }
+#account-photo-editor .balance-error { flex-basis:100%; }
+#account-photo-editor .balance-error:empty { display:none; }
+#account-photo-editor[aria-busy=true] button:disabled { opacity:.5; cursor:progress; }
 #customer-profile .account-photo .booking-portrait {
   width:68px; height:68px; margin:0; background:#ece8fc; color:#5642a3; font-size:22px;
 }
@@ -71,7 +92,15 @@
 #customer-profile .account-loyalty h2 { font-size:15px; font-weight:600; color:var(--admin-ink); letter-spacing:0; }
 #customer-profile .account-loyalty span { text-align:right; overflow-wrap:anywhere; }
 
-#customer-profile.editing-balance :is(.account-heading,.account-loyalty,.account-package-row,.account-identity) > button { visibility:hidden; }
+#customer-profile.editing-balance :is(.account-heading,.account-loyalty,.account-package-row) > button,
+#customer-profile.editing-balance .account-edit { visibility:hidden; }
+#customer-profile .removed-packages { margin-top:8px; }
+#customer-profile .removed-packages summary {
+  padding:10px 0; cursor:pointer; color:var(--admin-muted); font-size:14px; font-weight:600;
+}
+#customer-profile .balance-actions .remove-package { color:#ae2844; margin:0 auto 0 0; }
+#customer-profile .balance-actions .remove-package:hover { background:#ffeaef; }
+#customer-profile .balance-actions .confirm-removal { background:#b42342; }
 #customer-profile .balance-editor {
   padding:18px; border:1px solid var(--admin-line); border-radius:12px; background:var(--admin-header); margin:0 0 10px;
 }
@@ -124,6 +153,12 @@
   #customer-profile .account-package-row { gap:10px; }
 }
 @container (max-width:490px) {
+  #customer-profile .account-camera { width:24px; height:24px; }
+  #account-photo-editor .photo-actions { width:100%; gap:7px; }
+  #account-photo-editor .photo-actions .secondary { flex:1 1 125px; padding-inline:6px; }
+  #account-photo-editor :is(img,video) { margin-inline:auto; }
+  #customer-profile .balance-actions .remove-package { flex-basis:100%; justify-content:flex-start; }
+  #customer-profile .balance-actions .confirm-removal { min-width:0; }
   #customer-profile .account-identity { grid-template-columns:auto minmax(0,1fr); }
   #customer-profile .account-edit { grid-column:1/-1; justify-self:start; }
   #customer-profile .account-contact { padding:16px 0; gap:12px; }

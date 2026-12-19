@@ -125,6 +125,7 @@ export function applyLessonChanges(records, next, now = Date.now(), cancellation
     if (!id) return null;
     const pack = packageById.get(id);
     if (!pack) throw Error('Package unavailable.');
+    if (pack.removed) return null; // No spendable balance to advertise on a cancellation.
     return pack.count - (pack.previousSessionsUsed || 0) - next.filter(booking => booking.packageId === id).length
       - (records['success-pilates-bookings'] ?? []).filter(booking => booking.packageId === id).length
       - cancellations.filter(booking => booking.packageId === id && booking.late).length;
@@ -139,6 +140,7 @@ export function applyLessonChanges(records, next, now = Date.now(), cancellation
 
   const reservations = [...next, ...competitionBlocks];
   const windows = records['success-coach-availability'] ?? [];
+  const retainedCredits = new Set();
   for (const booking of next) {
     const previous = previousBooking(booking, prior, priorById);
     const slotChanged = !previous || !sameSlot(previous, booking);
@@ -150,6 +152,11 @@ export function applyLessonChanges(records, next, now = Date.now(), cancellation
     if (slotChanged) validateSlot(booking, reservations, windows, previous);
     if (booking.packageId || previous?.packageId || booking.paymentMethod === 'package') {
       validateCreditPayment(booking,previous);
+    }
+    if (packageById.get(booking.packageId)?.removed) {
+      // A historical session can remain on file once, including a legacy row without an ID.
+      if (slotChanged || packageChanged || retainedCredits.has(previous)) throw Error('Package unavailable.');
+      retainedCredits.add(previous);
     }
     if (!slotChanged && !packageChanged) continue;
     const remaining = balance(booking.packageId);

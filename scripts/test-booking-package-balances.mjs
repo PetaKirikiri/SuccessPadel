@@ -67,6 +67,56 @@ test('balance edits preserve paid receipts, package ownership and other existing
   assert.throws(() => validatePackageChanges({},[{...receipt,paid:false}],members));
 });
 
+test('removing and restoring a single package preserves other packages, receipts and balances', () => {
+  const original = [receipt,opening];
+  const report = packages => bookingAccessReport({[key]:packages},'accountant','2026-12-01','2026-12-31');
+  for (const target of original) {
+    const removed = original.map(pack => pack === target ? {...pack,removed:true} : pack);
+    validatePackageChanges({[key]:original},removed,members);
+    assert.deepEqual(report(removed),report(original));
+    validatePackageChanges({[key]:removed},original,members);
+    const flagged = {...target,removed:true};
+    assert.throws(() => validatePackageChanges({},[flagged],members));
+    assert.throws(() => validatePackageChanges({[key]:removed},removed.filter(pack=>!pack.removed),members));
+    assert.throws(() => validatePackageChanges({[key]:[flagged]},[{...target,removed:false}],members));
+    for (const patch of [{previousSessionsUsed:0},{memberId:'second'},{amount:0},{expires:'2027-02-28'}]) {
+      assert.throws(() => validatePackageChanges({[key]:[target]},[{...flagged,...patch}],members));
+      assert.throws(() => validatePackageChanges({[key]:[flagged]},[{...flagged,...patch}],members));
+      assert.throws(() => validatePackageChanges({[key]:[flagged]},[{...target,...patch}],members));
+    }
+  }
+});
+
+test('removed coaching credits cannot pay a new or unpaid booking, but historical sessions can be cancelled', () => {
+  const courts = 'success-padel-bookings';
+  const lesson = {
+    id:'first', activity:'coaching', customerId:opening.memberId, packageId:opening.id, coach:'Coach',
+    paid:true, paymentMethod:'package', price:0,
+    court:'Court 3', date:'2026-12-20', time:'10:00', duration:60,
+  };
+  const next = {...lesson,id:'second',time:'11:00'};
+  const unpaid = {...next,packageId:null,paymentMethod:'later',paid:false,price:2000};
+  const removed = {...opening,removed:true};
+  const records = {[key]:[removed,receipt],[courts]:[lesson],'success-coach-availability':[{...lesson,duration:120}]};
+  assert.throws(() => applyLessonChanges(records,[lesson,next]),/Package unavailable/);
+  assert.throws(() => applyLessonChanges({...records,[courts]:[lesson,unpaid]},[lesson,next]),/Package unavailable/);
+  const legacy = {...lesson,id:undefined};
+  assert.throws(() => applyLessonChanges({...records,[courts]:[legacy]},[legacy,legacy]),/Package unavailable/);
+  const edited = {...lesson,coachingNote:'Serve'};
+  const independent = {...next,packageId:receipt.id};
+  const retained = applyLessonChanges(records,[edited,independent]);
+  assert.deepEqual(retained.output[courts],[edited,independent]);
+  for (const [time,expected] of [['2026-12-18T00:00Z',3],['2026-12-20T02:00Z',2]]) {
+    const {changes,output} = applyLessonChanges(records,[],Date.parse(time));
+    assert.equal(changes[0].remaining,null);
+    assert.equal(output.lessonCancellations[0].packageId,opening.id);
+    validatePackageChanges(output,[opening,receipt],members);
+    assert.equal(packageLimit(opening,output) - opening.previousSessionsUsed,expected);
+    const restored = applyLessonChanges({...output,[key]:[opening,receipt]},[next]);
+    assert.equal(restored.changes[0].remaining,expected-1);
+  }
+});
+
 test('imported date corrections must cover booked sessions and consumed cancellations', () => {
   const session = {packageId:opening.id,date:'2026-12-19'};
   const records = {
@@ -116,6 +166,21 @@ const privateSession = {
   date:pilatesPack.purchased,time:'10:00',room:'Room 1',duration:60,
   paid:true,paymentMethod:'package',price:0,
 };
+
+test('removed Pilates credits retain earlier sessions and allow cancellations without letting staff spend them again', () => {
+  for (const [service,kind] of [['private','private5'],['group','group5']]) {
+    const pack = {...pilatesPack,kind};
+    const session = {...privateSession,service};
+    const records = {[key]:[{...pack,removed:true}],[pilates]:[session]};
+    validatePilatesCredits(records,[{...session,salesBilled:true}]);
+    validatePilatesCredits(records,[]);
+    const next = {...session,time:'11:00'};
+    assert.throws(() => validatePilatesCredits(records,[session,next]),/Package unavailable/);
+    assert.throws(() => validatePilatesCredits(records,[session,session]),/Package unavailable/);
+    validatePackageChanges(records,[pack],members);
+    validatePilatesCredits({...records,[key]:[pack]},[session,next]);
+  }
+});
 
 test('Pilates credits cover matching private and group sessions on both package boundaries', () => {
   const group = {...receipt,kind:'group5',count:5};

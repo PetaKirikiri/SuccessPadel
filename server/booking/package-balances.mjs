@@ -51,7 +51,7 @@ export function validatePilatesCredits(records, rows) {
     }
     const pack = packages.get(row.packageId);
     const kind = row.service === 'private' ? 'private5' : row.service === 'group' ? 'group5' : null;
-    if (!pack || !row.packageId || !row.customerId || pack.memberId !== row.customerId ||
+    if (!pack || pack.removed || !row.packageId || !row.customerId || pack.memberId !== row.customerId ||
         !kind || pack.kind !== kind || !validDate(row.date) ||
         !(pack.purchased <= row.date && row.date <= pack.expires)) {
       throw Error('Package unavailable.');
@@ -119,6 +119,14 @@ export function validatePackageChanges(records, rows, members) {
     if (!pack.memberId || !members.some(member => member.id === pack.memberId && !member.deleted)) {
       throw Error('Select a current customer.');
     }
+    // Removal and restoration change only the flag. Keep the original balance and receipt intact.
+    if (old && (old.removed === true || pack.removed === true)) {
+      const [active, removed] = old.removed === true ? [pack,old] : [old,pack];
+      if (Object.hasOwn(active,'removed') || !isDeepStrictEqual({...active,removed:true},removed)) {
+        throw Error('Package details cannot be changed.');
+      }
+      continue;
+    }
     if (old) {
       const editable = {...old,previousSessionsUsed:pack.previousSessionsUsed};
       if (old.imported === true) {
@@ -137,5 +145,5 @@ export function validatePackageChanges(records, rows, members) {
       }
     }
   }
-  if (previous.size) throw Error('Packages cannot be removed.');
+  if (previous.size) throw Error('Package history cannot be deleted.');
 }

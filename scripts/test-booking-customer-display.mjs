@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const script = readFileSync(new URL('../public/booking/customer-display.js',import.meta.url),'utf8');
 const customerDisplay = vm.runInNewContext(script+'\ncustomerDisplay');
+const customerNoteOnSave = vm.runInNewContext(script+'\ncustomerNoteOnSave');
 
 test('a personal nickname leads while the full name remains available', () => {
   const member=Object.freeze({id:'a',name:'  ALEXANDRA   WELLINGTON ',nickname:'alex'});
@@ -48,6 +49,49 @@ test('explicit coach labels keep unfamiliar names, mixed scripts and multiple co
     const row = customerDisplay({name});
     assert.equal(row.display,name);
     assert.equal(row.note,'');
+  }
+});
+
+test('club and Thai friend labels are notes even when followed by a coach', () => {
+  for (const [suffix, expected] of [
+    ['Tps Samui (Coach David)','Tps Samui · Coach David'],
+    ['# Tps Samui','Tps Samui'],
+    ['C Tong Tps Samui','C Tong · Tps Samui'],
+    ['เพื่อนโอเว\uF70Aน','เพื่อนโอเว่น'],
+    ['#\u00a0เพื่อนโอเว่น','เพื่อนโอเว่น'],
+    ['เพื่อน พี่มิกซ์','เพื่อน พี่มิกซ์'],
+    ['เพื่อนBen','เพื่อนBen'],
+    ['เพื่อน Peta','เพื่อน Peta'],
+    ['เพื่อนพี่อุ๋ย','เพื่อนพี่อุ๋ย'],
+  ]) {
+    const original=Object.freeze({name:'Alex '+suffix});
+    const row=customerDisplay(original);
+    assert.equal(row.display,'Alex');
+    assert.equal(row.fullName,'Alex');
+    assert.equal(row.note,expected);
+    assert.equal(row.compactNote,expected);
+  }
+  const thai=customerDisplay({name:'มาลี เพื่อนโอเว\uF70Aน',nickname:'มาลี เพื่อนโอเว่น'});
+  assert.equal(thai.display,'มาลี');
+  assert.equal(thai.note,'เพื่อนโอเว่น');
+  assert.equal(customerDisplay({name:'Alex',nickname:'# Tps Samui'}).display,'Alex');
+  for (const name of ['Alex Samui','Tps Samui','เพื่อนโอเว่น','Alex#156','Alex # 156','Alex Tps Samui Jones']) {
+    assert.equal(customerDisplay({name}).display,name);
+    assert.equal(customerDisplay({name}).note,'');
+  }
+});
+
+test('name edits keep inferred notes and respect explicit staff notes and clears', () => {
+  const plain={name:'Alex',nickname:''}, club={name:'Alex Tps Samui',nickname:''};
+  assert.equal(customerNoteOnSave(plain,club,''),undefined);
+  assert.equal(customerNoteOnSave(club,plain,'Tps Samui'),'Tps Samui');
+  assert.equal(customerNoteOnSave(club,{...plain,name:'Alex เพื่อนBen'},'Tps Samui'),'Tps Samui · เพื่อนBen');
+  assert.equal(customerNoteOnSave(club,plain,''),'');
+  assert.equal(customerNoteOnSave(club,plain,'Call first'),'Call first');
+  for (const staffNote of ['Weekends','']) {
+    const previous={...plain,staffNote};
+    assert.equal(customerNoteOnSave(previous,club,staffNote),undefined);
+    assert.equal(customerDisplay({...previous,...club}).note,staffNote);
   }
 });
 

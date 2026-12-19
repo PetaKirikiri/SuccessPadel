@@ -30,16 +30,18 @@ function customerDisplay(member) {
       if (prefix[1] !== clean(member.cardNumber)) membership.unshift(prefix[1]);
       name = name.slice(prefix[0].length);
     }
-    // Explicit trailing labels can name other coaches. Leave a leading title on the person.
+    // Peel labels from the end so a club or friend note can sit beside a coach label.
+    // The old roster uses both a private-use glyph and the Thai mai ek tone mark.
+    const contextLabel = /(?:^|\s)(?:#\s*)?(Tps Samui|เพื่อน\s*[\p{L}\p{M}\uF70A]+(?:\s+[\p{L}\p{M}\uF70A]+)?)$/iu;
     const coachLabel = /\s+(\(coach\s+[\p{L}\p{M}]+\)|(?:โค้ช|โค๊ช)\s+[\p{L}\p{M}]+)$/iu;
-    const coaches = [];
+    const labels = [];
     for (;;) {
-      const coaching = name.match(coachLabel) || name.match(coach);
-      if (!coaching || (!isNickname && coaching.index === 0)) break;
-      coaches.unshift(coaching[1].replace(/^\((.*)\)$/,'$1'));
-      name = name.slice(0,coaching.index);
+      const label = name.match(coachLabel) || name.match(coach) || name.match(contextLabel);
+      if (!label || (!isNickname && label.index === 0)) break;
+      labels.unshift(label[1].replace(/^\((.*)\)$/,'$1').replace(/\uF70A/g,'\u0E48'));
+      name = name.slice(0,label.index);
     }
-    annotations.push(...coaches);
+    annotations.push(...labels);
     // "Son" can be a surname. A lowercase role or an explicit parenthesis is a stronger cue.
     const familyRole = part => part.match(role) || part.match(/\s+(son)$/);
     const parts = name.split(/\s*(,|&|\+|\/|\band\b)\s*/i);
@@ -71,4 +73,16 @@ function customerDisplay(member) {
     parts.filter((part,i)=>parts.findIndex(other=>key(other)===key(part))===i).join(' · ');
   const note = noteFor([...annotations,...membership]);
   return {display,fullName,nickname,note,staffNote:note,compactNote:noteFor(annotations)};
+}
+
+// Keep inferred notes when staff clean a name, without saving a blank override
+// when they add a label. An intentional note edit or clear always wins.
+function customerNoteOnSave(previous, member, value) {
+  const prior = customerDisplay(previous || {}).note;
+  if (value !== prior) return value;
+  if (!previous || typeof previous.staffNote === 'string' || !prior ||
+      (member.name === previous.name && member.nickname === (previous.nickname || ''))) return;
+  const inferred = customerDisplay(member).note.split(' · ').filter(Boolean);
+  const missing = prior.split(' · ').filter(part=>!inferred.includes(part));
+  if (missing.length) return [...missing,...inferred].join(' · ');
 }

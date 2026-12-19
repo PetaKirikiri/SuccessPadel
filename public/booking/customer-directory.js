@@ -141,7 +141,7 @@ function drawMembers() {
   const fragment = document.createDocumentFragment();
   const today = bangkokToday();
   const query = membersSearch.value.trim().toLocaleLowerCase();
-  const packages = allPackages();
+  const packages = activePackages();
   const calendar = ['success-padel-bookings','success-pilates-bookings'].map(storedRows);
   for (const member of memberRecords) {
     if (Boolean(member.deleted)!==showDeletedCustomers) continue;

@@ -58,7 +58,7 @@
 <section class="page booking-admin-page" id="customers"><header class="booking-page-header"><h1>Customers</h1><button class="primary" id="add-member" aria-label="Add customer">Add</button></header><div class="card table-card customer-directory"><div class="section-head members-directory__heading" style="padding-left:0;padding-right:0"><input id="members-search" type="search" hidden aria-label="Search members" placeholder="Search" style="padding:9px;border:1px solid var(--line);border-radius:8px"/></div><div class="table-wrap booking-data-table"><table class="table"><thead><tr><th>Member</th><th>Contact details</th><th>Signed up</th><th>Expires</th><th></th></tr></thead><tbody id="member-rows"></tbody></table></div><p id="members-empty" hidden>No matching members.</p></div></section>
 </div></main></div>
 <dialog class="modal-back booking-dialog" id="modal" aria-labelledby="court-title" aria-describedby="court-context"><div class="modal"><button class="close" aria-label="Close" id="close">×</button><h2 id="court-title">Create a booking</h2><div id="court-context" class="slot-context"></div><p>Reserve a court or coach. Staff pricing override is available here.</p><div class="form-grid"><div class="field"><label>Customer</label><select id="customer"><option>Mali K. · Member</option><option>Anan S. · Regular</option><option>New customer</option></select></div><div class="field"><label>Booking type</label><select id="type"><option value="outdoor">Outdoor court</option><option value="indoor">Covered court</option><option value="coach">Coaching session</option></select></div><div class="field"><label>Date</label><input type="date" value="2026-11-21"/></div><div class="field"><label>Start time</label><select><option>10:00</option><option>11:00</option><option>14:00</option><option>16:00</option></select></div><div class="field"><label>Court</label><select><option>Outdoor 1</option><option>Outdoor 2</option><option>Indoor 1</option><option>Coach Fon</option><option>Coach Niran</option></select></div><div class="field"><label>Duration</label><select><option>60 minutes</option><option>90 minutes</option><option>120 minutes</option></select></div><div class="price-preview"><div><span style="display:block;color:var(--muted);font-size:12px">Calculated price</span><b id="calc-price">฿400</b></div><label class="check"><input type="checkbox" id="override"/> Staff override</label></div><div class="field full" id="override-field" style="display:none"><label>Override amount (THB)</label><input type="number" value="400" id="override-amount"/></div></div><div class="modal-actions"><button class="secondary" id="cancel">Cancel</button><button class="primary" id="save">Save booking</button></div></div></dialog>
-<script src="/booking/customer-display.js?v=2"></script><script src="/booking/customer-directory.js?v=1"></script><script src="/booking/shop-products.js?v=public-entry"></script><script>
+<script src="/booking/customer-photo.js?v=1"></script><script src="/booking/customer-display.js?v=3"></script><script src="/booking/customer-directory.js?v=2"></script><script src="/booking/shop-products.js?v=public-entry"></script><script>
 const bookingMode = new URLSearchParams(location.search).get('demo');
 const entryParams = new URLSearchParams(location.search);
 const setupInvite = new URLSearchParams(location.hash.slice(1)).has('staff-setup');
@@ -261,7 +261,7 @@ function customerCancellations(id) {
   return id ? bookingCancellations().filter(booking => booking.customerId === id) : [];
 }
 let showDeletedCustomers=false;
-const memberModal=document.createElement('dialog');memberModal.className='modal-back';memberModal.setAttribute('aria-labelledby','member-editor-title');memberModal.innerHTML=`<form class="modal member-editor" aria-labelledby="member-editor-title"><button type="button" class="close" id="member-close" aria-label="Close member form">×</button><h2 id="member-editor-title">Details</h2><div class="form-grid"><h3 class="member-form-section">Customer details</h3><div class="field"><label for="member-name">Full name</label><input id="member-name" required maxlength="100"></div><div class="field"><label for="member-nickname">Nickname</label><input id="member-nickname" maxlength="100"></div><div class="field full"><label for="member-staffNote">Staff notes</label><textarea id="member-staffNote" rows="3" maxlength="1000"></textarea></div><div class="field full customer-photo-field"><label for="member-photo">Photo</label><input id="member-photo" type="file" accept="image/jpeg,image/png,image/webp"><img id="member-preview" class="member-photo" alt="Selected member picture" hidden><button type="button" class="secondary" id="member-remove-photo">Remove picture</button></div><div class="field"><label for="member-phone">Phone</label><input id="member-phone" type="tel" maxlength="50"></div><div class="field"><label for="member-email">Email</label><input id="member-email" type="email" maxlength="150"></div><div class="field"><label for="member-line">LINE ID</label><input id="member-line" maxlength="100"></div><div class="field"><label for="member-whatsapp">WhatsApp number</label><input id="member-whatsapp" type="tel" maxlength="50"></div><h3 class="member-form-section">Padel membership</h3><div class="field"><label for="member-type">Type</label><select id="member-type"><option>Member</option><option>Regular</option></select></div><div class="field"><label for="member-signup">Issue date</label><input id="member-signup" type="date" required min="1900-01-01" max="9998-12-31"></div><div class="field"><label for="member-expiry">Expiry date</label><input id="member-expiry" type="date"></div>
+const memberModal=document.createElement('dialog');memberModal.className='modal-back';memberModal.setAttribute('aria-labelledby','member-editor-title');memberModal.innerHTML=`<form class="modal member-editor" aria-labelledby="member-editor-title"><button type="button" class="close" id="member-close" aria-label="Close member form">×</button><h2 id="member-editor-title">Details</h2><div class="form-grid"><h3 class="member-form-section">Customer details</h3><div class="field"><label for="member-name">Full name</label><input id="member-name" required maxlength="100"></div><div class="field"><label for="member-nickname">Nickname</label><input id="member-nickname" maxlength="100"></div><div class="field full"><label for="member-staffNote">Staff notes</label><textarea id="member-staffNote" rows="3" maxlength="1000"></textarea></div><div class="field full customer-photo-field"><label for="member-photo">Photo</label><input id="member-photo" type="file" accept="image/*"><img id="member-preview" class="member-photo" alt="Selected member picture" hidden><button type="button" class="secondary" id="member-remove-photo">Remove picture</button></div><div class="field"><label for="member-phone">Phone</label><input id="member-phone" type="tel" maxlength="50"></div><div class="field"><label for="member-email">Email</label><input id="member-email" type="email" maxlength="150"></div><div class="field"><label for="member-line">LINE ID</label><input id="member-line" maxlength="100"></div><div class="field"><label for="member-whatsapp">WhatsApp number</label><input id="member-whatsapp" type="tel" maxlength="50"></div><h3 class="member-form-section">Padel membership</h3><div class="field"><label for="member-type">Type</label><select id="member-type"><option>Member</option><option>Regular</option></select></div><div class="field"><label for="member-signup">Issue date</label><input id="member-signup" type="date" required min="1900-01-01" max="9998-12-31"></div><div class="field"><label for="member-expiry">Expiry date</label><input id="member-expiry" type="date"></div>
 <div class="field"><label for="member-cardNumber">Member card number</label><input id="member-cardNumber" maxlength="40"></div>
 <div class="field"><label for="member-luckyDrawNumber">Lucky draw number</label><input id="member-luckyDrawNumber" maxlength="40"></div>
 <div class="field"><label for="member-averageMonthly">Average per month (฿)</label><input id="member-averageMonthly" type="number" min="0" step="0.01"></div>
@@ -365,7 +365,24 @@ function loadMembershipFields(member){
 }
 memberField('signup').oninput=()=>{memberField('expiry').value=membershipExpiry(memberField('signup').value);updateMembershipMonths()};
 memberField('expiry').oninput=updateMembershipMonths;
-memberField('photo').onchange=()=>{const file=memberField('photo').files[0];const version=++photoVersion;photoLoading=false;memberField('save').disabled=false;if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024){memberField('feedback').textContent='Choose a JPG, PNG or WebP image smaller than 2 MB.';memberField('photo').value='';return;}const reader=new FileReader();photoLoading=true;memberField('save').disabled=true;reader.onload=()=>{if(version!==photoVersion)return;memberPhoto=String(reader.result);photoLoading=false;memberField('save').disabled=false;memberField('feedback').textContent='';previewMemberPhoto();};reader.onerror=()=>{if(version!==photoVersion)return;photoLoading=false;memberField('save').disabled=false;memberField('feedback').textContent='Could not read that picture. Please try again.';};reader.readAsDataURL(file);};
+memberField('photo').onchange=async()=>{
+  const field=memberField('photo'), file=field.files[0], version=++photoVersion;
+  photoLoading=memberField('save').disabled=!!file;
+  if(!file)return;
+  memberField('feedback').textContent='';
+  try {
+    const photo=await customerPhotoFromFile(file);
+    if(version!==photoVersion)return;
+    memberPhoto=photo;
+    previewMemberPhoto();
+  } catch(failure) {
+    if(version!==photoVersion)return;
+    memberField('feedback').textContent=failure.message;
+    field.value='';
+  } finally {
+    if(version===photoVersion)photoLoading=memberField('save').disabled=false;
+  }
+};
 memberField('remove-photo').onclick=()=>{photoVersion++;photoLoading=false;memberField('save').disabled=false;memberPhoto='';memberField('photo').value='';previewMemberPhoto();};
 memberField('close').onclick=closeMember;memberField('cancel').onclick=closeMember;memberForm.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeMember();}});
 document.getElementById('add-member').onclick=()=>openMember();
@@ -373,9 +390,8 @@ memberForm.onsubmit=async event=>{event.preventDefault();if(photoLoading||saving
 member.membershipExpiry=type==='Member'?memberField('expiry').value:'';
 for(const field of membershipDetailFields)member[field]=memberField(field).value.trim();
 const previous=memberRecords.find(row=>row.id===editingId);
-const staffNote=memberField('staffNote').value.trim();
-if(staffNote!==customerDisplay(previous||{}).note || (previous &&
-   (member.name!==previous.name || member.nickname!==(previous.nickname||''))))member.staffNote=staffNote;
+const staffNote=customerNoteOnSave(previous,member,memberField('staffNote').value.trim());
+if(staffNote!==undefined)member.staffNote=staffNote;
 for(const field of ['phone','email','line','whatsapp'])member[field]=memberField(field).value.trim();const next=editingMember?memberRecords.map(m=>m.id===editingMember?{...m,...member}:m):[...memberRecords,member];try{await saveBookingMembers(next);}catch(err){if(editingId===editingMember)memberField('feedback').textContent=err.message||'Could not save customer.';return;}
   memberRecords=next;
   if(!editingId)membersSearch.value='';
@@ -1876,7 +1892,9 @@ if(bookingFixtures&&!localStorage.getItem('booking-wednesday-showcase-v1')){
 }
 const packageProducts={padel5:{name:'Padel coaching',priceKey:'coachingFive',count:5,days:30},padel10:{name:'Padel coaching',priceKey:'coachingPackage',count:10,days:90},private5:{name:'Private Pilates',priceKey:'privatePackage',count:5,days:30},group5:{name:'Group Reformer',priceKey:'groupPackage',count:5,days:14}};
 function packageExpiry(date,spec){if(spec.days)return dateOffset(date,spec.days);const [year,month,day]=date.split('-').map(Number),target=new Date(Date.UTC(year,month-1+spec.months,1)),last=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();target.setUTCDate(Math.min(day,last));return target.toISOString().slice(0,10)}
-function allPackages(){return storedRows(packageKey)}function packageSessions(id){
+function allPackages(){return storedRows(packageKey)}
+function activePackages(){return allPackages().filter(pack=>!pack.removed)}
+function packageSessions(id){
   return [...storedRows('success-padel-bookings'),...storedRows('success-pilates-bookings')]
     .filter(booking=>booking.packageId===id)
     .sort((first,second)=>(first.date+'T'+first.time).localeCompare(second.date+'T'+second.time));
@@ -1884,7 +1902,7 @@ function allPackages(){return storedRows(packageKey)}function packageSessions(id
 function usedPackage(id){return packageSessions(id).length}function remainingPackage(pack){return Math.max(0,pack.count-(pack.previousSessionsUsed||0)-usedPackage(pack.id)-(calendarDataset?.records.lessonCancellations||[]).filter(b=>b.late&&b.packageId===pack.id).length)}
 function eligiblePackages(memberId,kind,date){
   if(bookingGuest || !kind || !date || !memberId || !memberRecords.some(m=>m.id===memberId && !m.deleted))return [];
-  return allPackages().filter(pack=>pack.memberId===memberId &&
+  return activePackages().filter(pack=>pack.memberId===memberId &&
     (pack.kind===kind || (kind==='padel10' && pack.kind==='padel5')) &&
     pack.purchased<=date && date<=pack.expires && remainingPackage(pack)>0)
     .sort((a,b)=>a.expires.localeCompare(b.expires));
@@ -1945,7 +1963,7 @@ membershipOffer.querySelector('div').append(upgradeMembership);
 packageModal.querySelector('#account-packages').after(membershipOffer);
 upgradeMembership.onclick=()=>beginAddOnCheckout('membership');
 const packageProduct=document.getElementById('package-product'),packagePurchase=document.getElementById('package-purchase');let packageAccountId=null;
-function drawPackageAccount(){const member=memberRecords.find(m=>m.id===packageAccountId);if(!member)return;document.getElementById('package-person').textContent=member.name+' · Add-ons';upgradeMembership.textContent=customerMembership(member)==='member'?'Renew membership':'Upgrade membership';membershipOffer.querySelector('div span').textContent=formatPrice(pricing.annualMembership)+' / year';const list=document.getElementById('account-packages');list.replaceChildren();for(const pack of allPackages().filter(p=>p.memberId===member.id)){const row=document.createElement('div');row.className='account-package';const name=document.createElement('b');name.textContent=packageProducts[pack.kind]?.name||'Package';const balance=document.createElement('span');balance.textContent=`${remainingPackage(pack)} of ${pack.count} sessions left · ${pack.expires<bangkokToday()?'Expired':memberDate(pack.expires)}`;row.append(name,balance);list.append(row)}const selected=packageProduct.value;packageProduct.replaceChildren(...Object.entries(packageProducts).map(([key,spec])=>new Option(`${spec.name} × ${spec.count}`,key)));if(packageProducts[selected])packageProduct.value=selected;renderPackagePicker();updatePackagePurchase()}
+function drawPackageAccount(){const member=memberRecords.find(m=>m.id===packageAccountId);if(!member)return;document.getElementById('package-person').textContent=member.name+' · Add-ons';upgradeMembership.textContent=customerMembership(member)==='member'?'Renew membership':'Upgrade membership';membershipOffer.querySelector('div span').textContent=formatPrice(pricing.annualMembership)+' / year';const list=document.getElementById('account-packages');list.replaceChildren();for(const pack of activePackages().filter(p=>p.memberId===member.id)){const row=document.createElement('div');row.className='account-package';const name=document.createElement('b');name.textContent=packageProducts[pack.kind]?.name||'Package';const balance=document.createElement('span');balance.textContent=`${remainingPackage(pack)} of ${pack.count} sessions left · ${pack.expires<bangkokToday()?'Expired':memberDate(pack.expires)}`;row.append(name,balance);list.append(row)}const selected=packageProduct.value;packageProduct.replaceChildren(...Object.entries(packageProducts).map(([key,spec])=>new Option(`${spec.name} × ${spec.count}`,key)));if(packageProducts[selected])packageProduct.value=selected;renderPackagePicker();updatePackagePurchase()}
 const packagePicker=document.createElement('div');
 packagePicker.className='package-picker';
 packagePicker.setAttribute('role','group');
@@ -2643,7 +2661,7 @@ addCustomer.prepend(bookingIcon('plus'));
 addCustomer.before(customerActions);
 customerActions.append(customerTabs,addCustomer);
 const customerFilter=document.createElement('select');customerFilter.className='customer-filter';customerFilter.setAttribute('aria-label','Padel membership');customerFilter.innerHTML='<option value="all">All customers</option><option value="member">Members</option><option value="regular">Non-members</option><option value="expired">Expired memberships</option>';customerPage.querySelector('.members-directory__heading').append(customerFilter);customerFilter.hidden=true;
-function customerServices(member,packages=allPackages(),calendar=['success-padel-bookings','success-pilates-bookings'].map(storedRows)){
+function customerServices(member,packages=activePackages(),calendar=['success-padel-bookings','success-pilates-bookings'].map(storedRows)){
   const services=new Set(Array.isArray(member.services)?member.services:['padel']);
   if(member.type==='Member')services.add('padel');
   for(const pack of packages)if(pack.memberId===member.id)services.add(pack.kind.startsWith('padel')?'padel':'pilates');
@@ -3424,6 +3442,7 @@ function coachingPackageStatus(booking) {
     const left = Math.max(0,remainingPackage(pack));
     const position=packageSessions(pack.id).findIndex(row=>row.date===booking.date&&row.time===booking.time&&row.court===booking.court&&row.room===booking.room);
     const session=position<0?'':'Session '+(position+1+(pack.previousSessionsUsed||0))+' of '+pack.count+' · ';
+    if (pack.removed) return session + 'Package removed';
     return session + (pack.expires && pack.expires < bangkokToday() ? 'Expired · ' : '') + left+(left===1?' credit left':' credits left');
   }
   if (booking.preview && booking.customer==='Maya' && booking.coach==='David' && booking.date==='2026-11-23') {
@@ -4459,5 +4478,5 @@ body .sales-register .sales-totals[hidden]{display:none}
 body dialog .member-editor{max-height:90dvh;overflow:auto}
 #member-monthsRemaining{align-self:center;padding:8px;background:#f5f2fa;border-radius:6px}
 .report-categories:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.booking-dialog label[hidden]{display:none}
-</style><script src="/booking/booking-staff.js?v=customer-balance1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=package-payment1"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=6"></script><link rel="stylesheet" href="/booking/customer-account.css?v=notes1">
-<script type="module" src="/booking/customer-account.js?v=notes1"></script></body></html>
+</style><script src="/booking/booking-staff.js?v=customer-balance1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=package-payment1"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=6"></script><link rel="stylesheet" href="/booking/customer-account.css?v=photos1">
+<script type="module" src="/booking/customer-account.js?v=photos1"></script></body></html>

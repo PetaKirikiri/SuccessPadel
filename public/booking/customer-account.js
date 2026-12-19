@@ -1,5 +1,6 @@
 import {phoneKey, phoneMatches} from './customer-phone.js';
 import {packageLimit, setPackageRemaining} from './package-balances.js';
+import {setupProfilePhoto} from './account-photo.js?v=1';
 
 if (!bookingGuest) setupCustomerAccounts();
 
@@ -13,10 +14,14 @@ function setupCustomerAccounts() {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Customers
     </button>
     <header class="account-identity">
-      <div class="account-photo"></div>
+      <button type="button" class="account-photo" aria-label="Change customer photo" aria-expanded="false" aria-controls="account-photo-editor">
+        <span class="account-picture"></span>
+        <span class="account-camera" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+      </button>
       <div><h1 id="account-name" tabindex="-1"></h1><div class="account-membership"></div></div>
       <button type="button" class="account-edit">Edit details</button>
     </header>
+    <div id="account-photo-editor" role="group" aria-label="Customer photo" hidden></div>
     <div class="account-details"></div>
     <div class="account-overview">
       <div class="account-note" hidden><b>Staff notes</b><span></span></div>
@@ -42,9 +47,36 @@ function setupCustomerAccounts() {
     <div class="balance-actions"><button type="button" class="secondary">Cancel</button><button type="submit" class="primary">Save</button></div>`;
   const fields=form.querySelector('.balance-fields');
   const error=form.querySelector('.balance-error');
+  const confirmButton=form.querySelector('button[type=submit]');
+  const removeButton=action('Remove package',null);
+  removeButton.classList.add('remove-package');
+  form.querySelector('.balance-actions').prepend(removeButton);
   let currentId, generation=0, saving=false, directoryScroll, editorTrigger;
   const member=()=>memberRecords.find(m=>!m.deleted && m.id===currentId);
   const active=version=>version===generation && !account.hidden && allowed() && !!member();
+  const photoButton=account.querySelector('.account-photo');
+  const picture=account.querySelector('.account-picture');
+  function showPicture(customer) {
+    photoButton.disabled=false;
+    photoButton.setAttribute('aria-label',memberPhotoSource(customer)?'Change customer photo':'Add customer photo');
+    picture.replaceChildren(portrait(customerDisplay(customer).display,false,customer.id));
+  }
+  const photoEditor=setupProfilePhoto(account, async photo=>{
+    const version=generation;
+    if (!active(version) || saving || memberFormInline() || form.isConnected) throw Error('Reopen this customer.');
+    const workspace=staffWorkspaceVersion;
+    const next=memberRecords.map(row=>row.id===currentId?{...row,photo}:row);
+    saving=true;
+    try {
+      await saveBookingMembers(next);
+      if (workspace!==staffWorkspaceVersion || !allowed()) return;
+      memberRecords=next;
+      drawMembers();
+      if (active(version)) showPicture(member());
+    } finally {
+      saving=false;
+    }
+  });
 
   function action(label, fn, accessibleName) {
     const button=memberNode('button',label,'account-link');
@@ -86,7 +118,8 @@ function setupCustomerAccounts() {
     account.hidden=true;
     customerPage.classList.remove('show-profile');
     name.textContent='';
-    account.querySelector('.account-photo').replaceChildren();
+    photoEditor.close(false);
+    picture.replaceChildren();
     account.querySelector('.account-membership').textContent='';
     account.querySelector('.account-note span').textContent='';
     account.querySelector('.account-contact').replaceChildren();
@@ -114,7 +147,8 @@ function setupCustomerAccounts() {
   account.addEventListener('keydown',event=>{
     if (event.key!=='Escape' || event.defaultPrevented || saving) return;
     event.preventDefault();
-    if (form.isConnected) closeEditor();
+    if (photoEditor.isOpen()) photoEditor.close();
+    else if (form.isConnected) closeEditor();
     else back();
   });
   document.getElementById('member-rows').addEventListener('click',event=>{
@@ -124,7 +158,8 @@ function setupCustomerAccounts() {
   });
 
   function editDetails(phone=false) {
-    if (saving || form.isConnected) return;
+    if (saving || form.isConnected || photoEditor.isOpen()) return;
+    photoButton.disabled=true;
     account.querySelector('.account-details').append(memberForm);
     openMember(currentId);
     if (phone) memberField('phone').focus();
@@ -146,7 +181,7 @@ function setupCustomerAccounts() {
     const expiry=memberExpiry(customer);
     const membership=status==='regular'?'Non-member':status==='expired'?'Membership expired':'Padel member';
     const info=customerDisplay(customer);
-    account.querySelector('.account-photo').replaceChildren(portrait(info.display,false,customer.id));
+    showPicture(customer);
     name.textContent=info.display;
     const note=account.querySelector('.account-note');
     note.hidden=!info.note;
@@ -204,10 +239,13 @@ function setupCustomerAccounts() {
   function renderPackages() {
     const today = bangkokToday();
     const packages = allPackages().filter(p=>p.memberId===currentId);
+    const removed = packages.filter(p=>p.removed);
+    const history = memberNode('details',null,'removed-packages');
+    history.append(memberNode('summary','Removed packages ('+removed.length+')'));
     const ended = p => p.expires < today || remainingPackage(p)===0;
     packages.sort((a,b)=>Number(ended(a))-Number(ended(b)) || a.expires.localeCompare(b.expires));
     list.replaceChildren();
-    if (!packages.length) list.append(memberNode('div','No packages','account-meta'));
+    if (packages.length===removed.length) list.append(memberNode('div','No packages','account-meta'));
     for (const pack of packages) {
       const row = memberNode('div',null,'account-package-row');
       const title = packageProducts[pack.kind]?.name || 'Package';
@@ -216,15 +254,43 @@ function setupCustomerAccounts() {
       info.append(memberNode('b',title),memberNode('div',dates,'account-meta'));
       row.append(addOnIcon(pack.kind.startsWith('padel')?'padel':'pilates'), info,
         memberNode('strong',remainingPackage(pack)+' / '+pack.count+' left'),
-        action('Edit',() => editPackage(pack,row),'Edit '+title+' '+memberDate(pack.expires)));
-      list.append(row);
+        pack.removed
+          ? action('Restore',()=>changePackageStatus(pack,row),'Restore '+title+' '+memberDate(pack.expires))
+          : action('Edit',() => editPackage(pack,row),'Edit '+title+' '+memberDate(pack.expires)));
+      (pack.removed?history:list).append(row);
     }
+    if (removed.length) list.append(history);
+  }
+
+  function changePackageStatus(pack,row) {
+    const verb=pack.removed?'Restore':'Remove';
+    const title=packageProducts[pack.kind]?.name || 'package';
+    fields.replaceChildren(memberNode('div',remainingPackage(pack)+' / '+pack.count+' left · '+
+      memberDate(pack.purchased)+' – '+memberDate(pack.expires),'account-meta'));
+    openEditor(verb+' '+title+'?',row,async (version,revision)=>{
+      const rows=allPackages();
+      const target=rows.find(item=>item.id===pack.id && item.memberId===currentId);
+      if (revision!==calendarDataset?.revision || !target || target.removed!==pack.removed) {
+        throw Error('Package changed. Reopen the customer.');
+      }
+      // Keep receipts and session links, including credits already used.
+      if (pack.removed) delete target.removed;
+      else target.removed=true;
+      await writeCalendarRows(packageKey,rows);
+      if (!active(version)) return;
+      drawMembers();
+      renderPackages();
+    });
+    confirmButton.textContent=verb+' package';
+    confirmButton.classList.toggle('confirm-removal',!pack.removed);
   }
 
   function closeEditor(restore=true) {
+    photoButton.disabled=false;
     form.remove();
     fields.replaceChildren();
     form.onsubmit=null;
+    removeButton.onclick=null;
     account.classList.remove('editing-balance');
     if (restore) (editorTrigger?.isConnected ? editorTrigger : name).focus({preventScroll:true});
     editorTrigger=null;
@@ -232,6 +298,10 @@ function setupCustomerAccounts() {
   form.querySelector('.secondary').onclick=()=>closeEditor();
 
   function openEditor(title, target, submit) {
+    removeButton.hidden=true;
+    confirmButton.classList.remove('confirm-removal');
+    confirmButton.textContent='Save';
+    photoButton.disabled=true;
     const version=generation;
     const revision=calendarDataset?.revision;
     editorTrigger=target.querySelector('button');
@@ -375,5 +445,9 @@ function setupCustomerAccounts() {
       drawMembers();
       renderPackages();
     });
+    if (pack) {
+      removeButton.hidden=false;
+      removeButton.onclick=()=>changePackageStatus(pack,row);
+    }
   }
 }
