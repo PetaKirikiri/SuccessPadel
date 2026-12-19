@@ -25,3 +25,13 @@ button.primary{background:#a34110;color:white;padding:15px;border-radius:12px;ju
 .primary:disabled{opacity:.55}
 .code{background:white;display:grid;place-items:center;aspect-ratio:1;border-radius:15px;overflow:hidden;font-size:24px;font-weight:bold}
 .issued p{overflow-wrap:anywhere;font-weight:700}
+#log{background:#fffbf2;border-radius:20px;margin-top:12px;padding:20px 6%;font:14px Arial;text-transform:none;letter-spacing:0;text-align:left;color:#5c2b20}
+#log h2{font-size:19px;margin:0 0 10px}
+#log ol{padding:0;margin:0}
+#log li{display:grid;grid-template-columns:1fr auto;gap:5px 8px;padding:12px 0;border-top:1px solid #e5d5c5;font-size:13px}
+#log b{overflow-wrap:anywhere;font-size:15px}
+#log li :nth-child(even){text-align:right;color:#953909}
+body:has(#log){align-items:start}
+body:has(#log) header{padding-block:13px}
+body:has(#log) .hero{padding-block:15px}
+body:has(#log) h1{font-size:28px}
