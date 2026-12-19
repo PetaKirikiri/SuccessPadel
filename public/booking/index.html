@@ -3,7 +3,7 @@
 <head>
 <style>@layer booking-legacy; @import url('/booking/calendar-tone.css?v=hour-cell-hover') layer(booking-legacy);</style>
 <link rel="stylesheet" href="/booking/vendor/ambientcss/dist/ambient.css">
-<link rel="stylesheet" href="/booking/ambient-booking.css?v=available-slot-hover">
+<link rel="stylesheet" href="/booking/ambient-booking.css?v=slot-range">
 
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -100,6 +100,17 @@ document.querySelector('.sidebar').style.display='none'; document.querySelector(
 const day=document.getElementById('day'); let bookings=[]; try{bookings=storedRows('success-padel-bookings')}catch{}
 const closingMinute=22*60;
 function clockLabel(time){const [h,m]=time.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`}
+function slotRange(start, duration){
+  const end=minutes(start)+Number(duration);
+  const from=clockLabel(start), to=clockLabel(Math.floor(end/60)+':'+end%60);
+  return (from.slice(-2)===to.slice(-2)?from.slice(0,-3):from)+'–'+to;
+}
+function bookedAt(booking){
+  if(!booking.createdAt || !Number.isFinite(Date.parse(booking.createdAt)))return '';
+  return new Date(booking.createdAt).toLocaleString('en-GB',{
+    timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'
+  });
+}
 function hourLabel(time) { return time.endsWith(':00') ? clockLabel(time) : ''; }
 const rows=[]; for(let h=7;h<22;h++) for(const m of ['00','15','30','45']) rows.push(String(h).padStart(2,'0')+':'+m);
 timeInput.innerHTML=rows.map(t=>`<option value="${t}">${clockLabel(t)}</option>`).join('');
@@ -1135,6 +1146,7 @@ function openBookingDetails(booking,kind){
   const rows=[
     ['When',dayLabel+' · '+booking.duration+' min'],
     ['Booked by',booking.bookedBy],
+    ['Booked at',bookedAt(booking)],
     ['Payment checked by',booking.paymentConfirmedBy],
     ['Record',booking.databaseSample?'Sample':null],
     ['Location',booking.court||pilatesRoomLabels[booking.room]||booking.room],
@@ -1263,13 +1275,11 @@ function courtEventCard(cell, kind, name, start, duration, detail, extra = '') {
   card.style.setProperty('--slots', String(duration / 15));
   const title = document.createElement('strong');
   title.textContent = name;
-  const status = document.createElement('span');
-  const end = minutes(start) + duration;
-  status.textContent = start + ' – ' + String(Math.floor(end/60)).padStart(2,'0') + ':' + String(end%60).padStart(2,'0');
+  const status = memberNode('span',slotRange(start,duration),'court-time-range');
   const top = document.createElement('span');
   top.className = 'event-heading';
   top.append(title);
-  card.append(top);
+  card.append(top,status);
   cell.replaceChildren(card);
   cell.title = [name, detail, clockLabel(start), duration + ' min', extra].filter(Boolean).join(' · ');
 }
@@ -1320,10 +1330,12 @@ draw = () => {
           footer.append(coach);
         }
         cell.title=[cell.title,description].join('\n');
-        head.replaceChildren(people);
+        head.replaceChildren(people,head.parentElement.querySelector('.court-time-range'));
+        const placed=bookedAt(b);
+        if(placed && Number(b.duration)>=60) footer.prepend(memberNode('span','Booked '+placed,'court-created'));
         footer.append(payment);
         head.parentElement.append(footer);
-        cell.setAttribute('aria-label',description+' · '+clockLabel(b.time)+' · '+payment.title);
+        cell.setAttribute('aria-label',description+' · '+slotRange(b.time,b.duration)+' · '+payment.title+(placed?' · Booked '+placed:''));
       }
     }
   }
@@ -2346,7 +2358,8 @@ function editCourtBooking(booking){
   if(booking.databaseSample) courtHeading.append(memberNode('small','Sample','sales-sample-label'));
   courtHeading.append(paymentMark(booking));
   form.querySelector('.court-booked-by')?.remove();
-  if(booking.bookedBy)courtHeading.after(memberNode('p','Booked by '+booking.bookedBy,'court-booked-by'));
+  const booked=[booking.bookedBy && 'Booked by '+booking.bookedBy,bookedAt(booking) && 'Booked at '+bookedAt(booking)].filter(Boolean);
+  if(booked.length)courtHeading.after(memberNode('p',booked.join(' · '),'court-booked-by'));
   const equipment=[['Rackets',booking.rentals?.rackets],['Ball sets',booking.rentals?.balls]].filter(([,count])=>count>0);
   form.querySelector('.court-booked-equipment')?.remove();
   if(equipment.length && booking.paymentMethod!=='chillpay')courtHeading.after(memberNode('p',equipment.map(([label,count])=>label+' × '+count).join(' · '),'court-booked-by court-booked-equipment'));
@@ -2658,7 +2671,10 @@ const availableHoverSlot = '.calendar-cell[data-slot-time]:enabled:not(.reserved
 for (const calendar of [document.getElementById('court-calendar'), pGrid, timeList]) {
   let highlighted = [];
   const clearHighlight = () => {
-    for (const cell of highlighted) cell.classList.remove('calendar-hour-hover','calendar-hour-hover-start','calendar-hour-hover-end');
+    for (const cell of highlighted) {
+      cell.classList.remove('calendar-hour-hover','calendar-hour-hover-start','calendar-hour-hover-end');
+      delete cell.dataset.hoverRange;
+    }
     highlighted = [];
   };
   calendar.addEventListener('pointermove', event => {
@@ -2667,20 +2683,34 @@ for (const calendar of [document.getElementById('court-calendar'), pGrid, timeLi
     if (highlighted.includes(cell)) return;
     clearHighlight();
     if (!cell) return;
+    const calendarRows = calendar===timeList ? [] : [...calendar.querySelectorAll('.calendar-row')];
     if (calendar === timeList) {
       const hour = cell.dataset.slot.slice(0, -2);
       highlighted = [...calendar.querySelectorAll(availableHoverSlot)]
         .filter(candidate => candidate.dataset.slot?.slice(0, -2) === hour);
     } else {
       const row = cell.parentElement;
-      const calendarRows = [...calendar.querySelectorAll('.calendar-row')];
       const first = Math.floor(calendarRows.indexOf(row) / 4) * 4;
       const column = [...row.children].indexOf(cell);
       highlighted = calendarRows.slice(first, first + 4)
         .map(hourRow => hourRow.children[column])
         .filter(candidate => candidate?.matches(availableHoverSlot));
     }
-    for (const slot of highlighted) slot.classList.add('calendar-hour-hover');
+    const timeOfSlot = slot => calendar===timeList ? slot.dataset.slot.slice(-5) : rows[calendarRows.indexOf(slot.parentElement)];
+    const index = highlighted.indexOf(cell);
+    if(index<0)return;
+    let first=index, last=index;
+    const adjacent=(a,b)=>minutes(timeOfSlot(highlighted[b]))-minutes(timeOfSlot(highlighted[a]))===15;
+    while(first>0 && adjacent(first-1,first))first--;
+    while(last+1<highlighted.length && adjacent(last,last+1))last++;
+    highlighted=highlighted.slice(first,last+1);
+    const range=calendar.id==='court-calendar' && !calendar.classList.contains('select-lesson-slot')
+      ? slotRange(timeOfSlot(cell).slice(0,2)+':00',60)
+      : slotRange(timeOfSlot(highlighted[0]),highlighted.length*15);
+    for (const slot of highlighted) {
+      slot.dataset.hoverRange=range;
+      slot.classList.add('calendar-hour-hover');
+    }
     highlighted[0]?.classList.add('calendar-hour-hover-start');
     highlighted.at(-1)?.classList.add('calendar-hour-hover-end');
   });

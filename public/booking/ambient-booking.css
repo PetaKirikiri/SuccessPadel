@@ -588,3 +588,42 @@ body :is(#court-calendar,#pilates-calendar) .calendar-elapsed > .time-label {
   color:#6e7481;
   background:white;
 }
+
+/* Keep the range over the hovered quarter without intercepting a click. */
+body :is(#court-calendar,#pilates-calendar,.coach-day-calendar) .calendar-cell.calendar-hour-hover[data-hover-range]:hover::after {
+  content:attr(data-hover-range);
+  position:absolute;
+  inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);
+  background:#17546c;
+  color:white;
+  padding:3px 7px;
+  border-radius:6px;
+  font:600 12px/1.25 'DM Sans',sans-serif;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  pointer-events:none;
+}
+body #court-calendar .court-event .court-time-range,
+body #court-calendar .court-event .court-created {
+  font-size:clamp(10px,5cqi,13px);
+  font-weight:600;
+  line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+body #court-calendar .court-event .court-created { font-size:11px; font-weight:450; }
+body #court-calendar .court-event[data-kind]:has(.court-booking-footer) { padding-block:3px; gap:0; }
+body #court-calendar .court-event[data-kind] .event-heading:has(.court-time-range) {
+  width:100%;flex-wrap:nowrap;justify-content:space-between;min-height:16px;
+}
+body #court-calendar .court-event .event-heading .court-time-range { flex:none; }
+body #court-calendar .court-event .court-booking-footer .court-created { min-width:0; }
+@container (max-width:165px) {
+  body #court-calendar .court-event[data-kind] .event-heading:has(.court-time-range) {
+    flex-direction:column;align-items:flex-start;gap:0;min-height:28px;
+  }
+  body #court-calendar .court-event .court-booking-footer:has(.court-booking-coach) .court-created { display:none; }
+}
+@container (max-width:120px) {
+  body #court-calendar .court-event .court-created { display:none; }
+}
