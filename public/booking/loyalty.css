@@ -1,0 +1,21 @@
+body .sidebar [data-section="loyalty"]{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Crect x='2' y='5' width='20' height='14' rx='3'/%3E%3Cpath d='M5 10h6M5 14h4'/%3E%3Ccircle cx='16' cy='12' r='2.5'/%3E%3C/svg%3E")}
+#loyalty .loyalty-grid{display:grid;grid-template-columns:minmax(262px,340px) minmax(0,1fr);gap:18px;align-items:start}
+#loyalty .card{min-width:0}
+#loyalty .loyalty-panel{padding:20px}
+#loyalty :is(form,.loyalty-result):not([hidden]){display:grid;gap:16px}
+#loyalty :is(label,legend){display:grid;gap:7px;color:var(--ink);font-size:14px;font-weight:600}
+#loyalty :is(input:not([type=radio]),select){background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:9px;width:100%;padding:10px;font:inherit;min-width:0}
+#loyalty fieldset{border:0;padding:0;margin:0;min-width:0}
+#loyalty .loyalty-courts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:7px}
+#loyalty .loyalty-courts label{position:relative}
+#loyalty input[type=radio]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#loyalty .loyalty-courts b{text-align:center;padding:12px 0;border:1px solid var(--line);border-radius:9px}
+#loyalty input:checked+b{background:var(--mint);border-color:var(--green)}
+#loyalty input:focus-visible+b{outline:2px solid var(--green)}
+#loyalty .loyalty-result{text-align:center;overflow-wrap:anywhere}
+#loyalty img{width:100%;max-width:320px;margin:auto}
+#loyalty [role=alert]{color:#943e32}
+#loyalty .table-wrap{overflow:auto}
+#loyalty .table{min-width:560px}
+#loyalty td{overflow-wrap:anywhere}
+@media(max-width:1040px){#loyalty .loyalty-grid{grid-template-columns:minmax(0,1fr)}}

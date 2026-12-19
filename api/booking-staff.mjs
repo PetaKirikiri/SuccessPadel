@@ -1,3 +1,4 @@
+import {bookingLoyalty} from '../server/booking/loyalty.mjs';
 import {applyLessonChanges,sendLessonNotices} from '../server/booking/lesson-events.mjs';
 const lineTestMemberId = 'padel-card-012';
 function bookingNotificationPreferences(members) {
@@ -219,6 +220,11 @@ export default async function handler(req, res) {
         body:JSON.stringify({action:'report', from:body.from, to:body.to}),
       });
       return send(response.status, await response.json());
+    }
+
+    if (action === 'loyalty-create' || action === 'loyalty-log') {
+      if (!['owner','front_desk'].includes(role)) return send(403,{error:'Staff access required.'});
+      return await bookingLoyalty(db,user.id,body,send);
     }
 
     if (action === 'payments-to-review' || action === 'resolve-payment') {

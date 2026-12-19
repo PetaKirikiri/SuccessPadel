@@ -113,6 +113,7 @@ async function saveBookingMembers(members) {
 }
 
 function lockStaffWorkspace() {
+  window.bookingLoyaltyUI?.clear();
   staffWorkspaceVersion++;
   document.getElementById('access-reports')?.remove();
   loanRevision = undefined;
@@ -219,7 +220,9 @@ async function loadStaffWorkspace({afterSignIn = false} = {}) {
       sidebar.querySelector('[data-section="dashboard"]').click();
     }
     drawMembers();
-    restoreBookingView();
+    window.bookingLoyaltyUI?.enable();
+    if (entryParams.get('section')==='loyalty' && !bookingDemo) window.bookingLoyaltyUI?.open();
+    else restoreBookingView();
     refreshBookingCalendars();
     if (document.getElementById('sales').classList.contains('active')) renderSales();
     if (pricingPage.classList.contains('active')) renderPricing();
