@@ -4,49 +4,27 @@ const panel=document.querySelector('#panel')
 const message=document.querySelector('output')
 const label=document.querySelector('small')
 async function request(action,params={}){
- const {data,error}=await supabase.rpc('padel_visit',{action,...params})
- if(error) throw new Error(error.message==='Staff only'?'Sign in as an admin':'Connection failed. Try again.')
+ const {data,error}=action==='daily'
+   ? await supabase.rpc('padel_daily_scan',{holder:params.holder})
+   : await supabase.rpc('padel_visit',{action,...params})
+ if(error) throw new Error('Connection failed. Try again.')
  message.textContent=data.error||''
  return data
 }
 function fail(e){message.textContent=e.message}
 async function desk(){
  label.textContent='Reception'
- panel.innerHTML='<div id="result"></div><button>New play</button>'
- const result=panel.firstChild
- const button=panel.lastChild
- async function check(ticket){
-   const data=await request('check',{ticket})
-   if(data.visit || data.expired){
-     result.textContent=data.visit ? [data.name,'#'+data.ref,data.visit%10===0?'Free play redeemed':'Paid play '+data.visit%10+' / 9'].filter(Boolean).join(' · ') : 'Code expired'
-     button.disabled=false
-     sessionStorage.removeItem('deskTicket')
-     return
-   }
-   setTimeout(()=>check(ticket).catch(fail),2500)
- }
- async function display(ticket){
-   button.disabled=true
-   sessionStorage.setItem('deskTicket',ticket)
-   const canvas=document.createElement('canvas')
-   await QRCode.toCanvas(canvas,location.origin+'/loyalty-card#'+ticket,{width:600})
-   result.replaceChildren(canvas)
-   await check(ticket)
- }
- button.onclick=async()=>{
-   button.disabled=true
-   try{await display((await request('issue')).code)}
-   catch(e){button.disabled=false;fail(e)}
- }
- const pending=sessionStorage.getItem('deskTicket')
- if(pending)await display(pending)
+ const canvas=document.createElement('canvas')
+ canvas.setAttribute('aria-label','Scan for today’s play')
+ await QRCode.toCanvas(canvas,location.origin+'/loyalty-card#play',{width:900})
+ panel.replaceChildren(canvas)
 }
 async function player(){
  let holder=localStorage.getItem('padelRewards')
  if(!holder){holder=crypto.randomUUID();localStorage.setItem('padelRewards',holder)}
  label.textContent='#'+holder.slice(0,6)
  const ticket=location.hash.slice(1)
- const data=await request(ticket?'scan':'read',{holder,ticket:ticket||null})
+ const data=await request(ticket==='play'?'daily':ticket?'scan':'read',{holder,ticket:ticket||null})
  history.replaceState(null,'',location.pathname)
  const n=data.visit%10
  panel.innerHTML='<form><input maxlength="40" aria-label="Name (optional)" placeholder="Name (optional)" autocomplete="given-name"><button hidden>Save</button></form><section></section><footer><strong></strong><div></div></footer>'
