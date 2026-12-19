@@ -137,7 +137,7 @@ function draw(){let grid=document.getElementById('court-calendar');grid.replaceC
   const setting = index < 2 ? 'Outdoor' : 'Covered court';
   return `<div class="court-sign" data-setting="${setting}"><b class="court-id"><span>Court</span> <strong>${court.split(' ').at(-1)}</strong></b></div>`;
 }).join('');grid.append(heading);for(const t of rows){const row=document.createElement('div');row.className='calendar-row';row.innerHTML=`<div class="time-label">${hourLabel(t)}</div>`;for(const court of courtNames){const cell=document.createElement('button');cell.className='calendar-cell';const b=bookings.find(b=>bookingOccursOn(b,day.value)&&b.court===court&&minutes(t)>=minutes(b.time)&&minutes(t)<minutes(b.time)+b.duration);if(b){cell.classList.add('reserved');cell.textContent=b.time===t?b.customer:'';cell.disabled=true}else{
-  const hour=t.slice(0,2)+':00';
+  const hour=t.slice(0,2)+(!bookingGuest && t.slice(3)>='30'?':30':':00');
   const startMinute=minutes(hour);
   const free=availablePlayMinutes(bookings,day.value,court,startMinute);
   const length=free>=60?60:!bookingGuest && free>=30?30:0;
@@ -156,7 +156,7 @@ const credit=bookingPackage('padel');
 if(credit===false || (chosenCredit && credit?.id!==chosenCredit))return bookingError(modal,'Package unavailable. Check payment.');
 if(activity.value==='play' && (!editingCourt || editingCourt.coach || editingCourt.time!==timeInput.value ||
    editingCourt.duration!==parseInt(duration.value) || editingCourt.court!==resource.value || editingCourt.date!==dateInput.value)){
-  if(!timeInput.value.endsWith(':00'))return bookingError(modal,'Choose a start time on the hour.');
+  if(minutes(timeInput.value)%30!==0)return bookingError(modal,'Choose a start time ending in :00 or :30.');
   if(!playDurations.includes(parseInt(duration.value)))return bookingError(modal,'Choose a listed duration.');
 }
 if(editingCourt){
@@ -2903,7 +2903,8 @@ for (const calendar of [document.getElementById('court-calendar'), pGrid, timeLi
   calendar.addEventListener('pointermove', event => {
     if (event.pointerType === 'touch') return;
     const cell = event.target.closest(availableHoverSlot);
-    if (highlighted.includes(cell)) return;
+    const staffPlay=!bookingGuest && calendar.id==='court-calendar' && !calendar.classList.contains('select-lesson-slot');
+    if (highlighted.includes(cell) && (!staffPlay || highlighted[0].dataset.slotTime===cell.dataset.slotTime)) return;
     clearHighlight();
     if (!cell) return;
     const calendarRows = calendar===timeList ? [] : [...calendar.querySelectorAll('.calendar-row')];
@@ -2913,9 +2914,11 @@ for (const calendar of [document.getElementById('court-calendar'), pGrid, timeLi
         .filter(candidate => candidate.dataset.slot?.slice(0, -2) === hour);
     } else {
       const row = cell.parentElement;
-      const first = Math.floor(calendarRows.indexOf(row) / 4) * 4;
+      const step = staffPlay ? 2 : 4;
+      const first = Math.floor(calendarRows.indexOf(row) / step) * step;
+      const count = staffPlay && cell.dataset.playMinutes==='30' ? 2 : 4;
       const column = [...row.children].indexOf(cell);
-      highlighted = calendarRows.slice(first, first + 4)
+      highlighted = calendarRows.slice(first, first + count)
         .map(hourRow => hourRow.children[column])
         .filter(candidate => candidate?.matches(availableHoverSlot));
     }
@@ -2928,7 +2931,7 @@ for (const calendar of [document.getElementById('court-calendar'), pGrid, timeLi
     while(last+1<highlighted.length && adjacent(last,last+1))last++;
     highlighted=highlighted.slice(first,last+1);
     const range=calendar.id==='court-calendar' && !calendar.classList.contains('select-lesson-slot')
-      ? slotRange(timeOfSlot(cell).slice(0,2)+':00',Number(cell.dataset.playMinutes)||60)
+      ? slotRange(timeOfSlot(highlighted[0]),Number(cell.dataset.playMinutes)||60)
       : slotRange(timeOfSlot(highlighted[0]),highlighted.length*15);
     for (const slot of highlighted) {
       slot.dataset.hoverRange=range;

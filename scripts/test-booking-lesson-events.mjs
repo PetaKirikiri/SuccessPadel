@@ -135,14 +135,17 @@ test('staff can create and resize unpaid normal play in 30-minute steps through 
   }
 });
 
-test('staff normal play still starts on the hour and ends by 22:00', () => {
+test('staff normal play starts every half hour and ends by 22:00', () => {
   for (const duration of [15,45,75,105,150,180]) {
     assert.throws(()=>applyLessonChanges({},[{...play,duration}]),/Choose 30, 60, 90 or 120/);
   }
   for (const duration of playDurations) {
-    assert.throws(()=>applyLessonChanges({},[{...play,time:'19:30',duration}]),/on the hour/);
+    assert.doesNotThrow(()=>applyLessonChanges({},[{...play,time:'19:30',duration}]));
+    for(const time of ['19:15','19:45'])assert.throws(()=>applyLessonChanges({},[{...play,time,duration}]),/:00 or :30/);
     assert.doesNotThrow(()=>applyLessonChanges({},[{...play,time:'20:00',duration}]));
   }
+  assert.doesNotThrow(()=>applyLessonChanges({},[{...play,time:'21:30',duration:30}]));
+  assert.throws(()=>applyLessonChanges({},[{...play,time:'21:30',duration:60}]),/valid court, date and time/);
   for (const duration of [90,120]) {
     assert.throws(()=>applyLessonChanges({},[{...play,time:'21:00',duration}]),/valid court, date and time/);
   }
@@ -186,7 +189,7 @@ test('staff can move an online booking without resizing its checkout quote', () 
       for (const next of playDurations.filter(value=>value!==duration)) {
         assert.throws(()=>applyLessonChanges(stored,[{...moved,duration:next}]),/original booking duration/);
       }
-      assert.throws(()=>applyLessonChanges(stored,[{...moved,time:'16:30'}]),/on the hour/);
+      assert.doesNotThrow(()=>applyLessonChanges(stored,[{...moved,time:'16:30'}]));
     }
   }
 });

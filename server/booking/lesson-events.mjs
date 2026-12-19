@@ -83,7 +83,7 @@ function validateSlot(booking, reservations, windows, previous) {
       throw Error('Lesson time unavailable.');
     }
   } else if (!booking.eventId) {
-    if (start % 60 !== 0) throw Error('Choose a start time on the hour.');
+    if (start % 30 !== 0) throw Error('Choose a start time ending in :00 or :30.');
     if (![30, 60, 90, 120].includes(duration)) throw Error('Choose 30, 60, 90 or 120 minutes.');
     if (previous && !isLesson(previous) && !previous.eventId && previous.duration !== duration) {
       // A move can keep its checkout quote or recorded payments. Resizing cannot.
