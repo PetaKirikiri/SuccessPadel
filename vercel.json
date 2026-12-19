@@ -16,6 +16,8 @@
     }
   ],
   "rewrites": [
+    { "source": "/rewards", "destination": "/rewards/index.html" },
+    { "source": "/rewards/", "destination": "/rewards/index.html" },
     { "source": "/c/:inviteCode", "destination": "/api/competition-share?inviteCode=:inviteCode" },
     { "source": "/c/:inviteCode/", "destination": "/api/competition-share?inviteCode=:inviteCode" },
     {

@@ -105,6 +105,7 @@ export default defineConfig({
     ...(phoneDev ? [basicSsl()] : []),
   ],
   build: {
+    rollupOptions: { input: ["index.html", "rewards/index.html"] },
     manifest: true,
     cssTarget: 'chrome61',
   },
