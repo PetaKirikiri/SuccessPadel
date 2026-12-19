@@ -33,7 +33,7 @@ button{display:flex;align-items:center;gap:7px;border:0;background:none;color:#6
 @keyframes pop{0%,20%{background:#fffbf2;color:#552017;box-shadow:none}40%{transform:scale(.8) rotateY(90deg)}65%{transform:scale(1.23) rotateY(360deg)}100%{transform:scale(1) rotateY(360deg)}}
 
 canvas{width:100%!important;height:auto!important;display:block;max-width:326px;margin:auto}
-#panel:has(canvas){padding:14px;background:white}
+#panel:has(>canvas){padding:14px;background:white}
 p{text-align:center;font-size:15px;margin:6px 0}
 form,nav{display:flex;gap:6px;padding:12px 6% 0}
 input{font:16px Arial;flex:1;min-width:0;border:0;border-bottom:1px solid #d9c5ae;background:none;padding:8px;color:inherit}
@@ -42,4 +42,4 @@ output{display:block;text-align:center;margin-top:10px}
 footer div{font:bold 12px monospace;text-transform:uppercase}
 header img{width:44%}
 header small{max-width:50%}
-</style></head><body><main><article><header><img src="/brand/logo-padel.webp" alt="Success Padel Samui"><small>Loyalty Card</small></header><div class="hero"><svg class="court" viewBox="0 0 100 200" fill="none" stroke="currentColor"><path d="M1 1H99V199H1ZM1 30H99M1 170H99M50 27V173M1 100H99" stroke-width="1.4"/><path d="M1 103H99" stroke-dasharray="1 1"/></svg><h1>Play 10 times.<br><em>Get 1 free.</em></h1></div><div id="panel"></div></article><output></output></main><script type="module" src="./play.js"></script></body></html>
+</style></head><body><main><article><header><img src="/brand/logo-padel.webp" alt="Success Padel Samui"><small>Loyalty Card</small></header><div class="hero"><svg class="court" viewBox="0 0 100 200" fill="none" stroke="currentColor"><path d="M1 1H99V199H1ZM1 30H99M1 170H99M50 27V173M1 100H99" stroke-width="1.4"/><path d="M1 103H99" stroke-dasharray="1 1"/></svg><h1>Collect 10 stamps.<br><em>Get 1 free.</em></h1></div><div id="panel"></div></article><output></output></main><script type="module" src="./play.js"></script></body></html>
