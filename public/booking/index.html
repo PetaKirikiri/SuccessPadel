@@ -252,7 +252,13 @@ function drawMembers(){
   if(Boolean(member.deleted)!==showDeletedCustomers)continue;
   const expires=memberExpiry(member);
   if(![member.name,member.nickname,member.cardNumber,member.luckyDrawNumber,member.phone,member.email,member.line,member.whatsapp,member.type,member.signup,expires].join(' ').toLocaleLowerCase().includes(query))continue;
-  matches++;const row=memberNode('tr');row.dataset.memberId=member.id;const identity=memberNode('td');const person=memberNode('div',null,'member-person');
+  matches++;const row=memberNode('tr');row.dataset.memberId=member.id;const identity=memberNode('td');const person=memberNode(member.deleted?'div':'button',null,'member-person');
+  if(!member.deleted){
+    person.type='button';
+    person.setAttribute('aria-label','View '+member.name);
+    person.setAttribute('aria-haspopup','dialog');
+    row.classList.add('customer-row');
+  }
   const photo=memberPhotoSource(member);if(photo){const img=document.createElement('img');img.src=photo;img.alt=`${member.name} profile picture`;img.className='member-photo';person.append(img);}else{person.append(memberNode('span',member.name.trim().split(/\s+/).map(n=>n[0]).slice(0,2).join('').toUpperCase(),'member-photo member-initials'));}
   const text=memberNode('div');text.append(memberNode('b',member.nickname||member.name),memberNode('small',member.nickname?member.name:member.type||'Member'));person.append(text);identity.append(person);row.append(identity);
   const cancellations=customerCancellations(member.id);
@@ -3630,7 +3636,7 @@ function renderSales(){
         total,payments,method:booking.requestedPaymentMethod});
     }
   }
-  for(const pack of allPackages().filter(row=>dailyLedger||row.purchased===date)){
+  for(const pack of allPackages().filter(row=>!row.imported&&(dailyLedger||row.purchased===date))){
     const customer=memberRecords.find(member=>member.id===pack.memberId)?.name;
     bills.push({category:'packages',group:pack.kind,customer,customerId:pack.memberId,item:packageProducts[pack.kind]?packageProducts[pack.kind].name+' × '+pack.count:'Package',total:pack.amount??pack.paid??null,
       payments:pack.paid===true?[{amount:pack.amount,method:pack.paymentMethod,payer:pack.paidBy,receivedAt:pack.paidAt}]:typeof pack.paid==='number'?[{amount:pack.paid}]:[],method:pack.requestedPaymentMethod});
@@ -4302,4 +4308,5 @@ body .sales-register .sales-totals[hidden]{display:none}
 body dialog .member-editor{max-height:90dvh;overflow:auto}
 #member-monthsRemaining{align-self:center;padding:8px;background:#f5f2fa;border-radius:6px}
 .report-categories:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.booking-dialog label[hidden]{display:none}
-</style><script src="/booking/booking-staff.js?v=loyalty1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=calendar-coaching"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=5"></script></body></html>
+</style><script src="/booking/booking-staff.js?v=customer-balance1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=calendar-coaching"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=6"></script><link rel="stylesheet" href="/booking/customer-account.css">
+<script type="module" src="/booking/customer-account.js"></script></body></html>

@@ -203,7 +203,7 @@ import {phoneKey,phoneMatches} from './customer-phone.js';
         meter.value=paid;
         meter.setAttribute('aria-label','Next reward');
         row.insertCell().append(meter,' '+paid+'/10');
-        row.insertCell().textContent=stampFor(card.scanned);
+        row.insertCell().textContent=card.scanned?stampFor(card.scanned):'—';
       }
     }
     async function refresh(){

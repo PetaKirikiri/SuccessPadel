@@ -1,0 +1,107 @@
+#customers .customer-row { cursor:pointer; }
+#customers .customer-row .member-person .member-photo { width:44px; height:44px; border-radius:50%; }
+#customers .customer-row .member-person { min-width:135px; }
+#customers .customer-package { min-width:143px; }
+#customers .customer-package .customer-meta { margin-top:1px; }
+#customers .customer-row .member-person b { color:#4f389f; }
+#customers .customer-row .member-person div { overflow-wrap:anywhere; }
+#customers .customer-row:is(:hover,:focus-within) td { background:var(--admin-header); }
+#customers .customer-row .member-person {
+  border:0; background:transparent; color:inherit; font:inherit;
+  padding:0; text-align:left; cursor:pointer; border-radius:8px;
+}
+#customers .member-person:is(:hover,:focus-visible) b { color:var(--admin-primary); text-decoration:underline; }
+body dialog:is(.customer-account,.balance-editor) {
+  width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 28px);
+  padding:0; border:none; border-radius:18px; background:white; overflow-y:auto;
+  color:var(--admin-ink); box-shadow:0 22px 72px #241d4830;
+}
+body dialog.balance-editor { width:min(400px,calc(100vw - 24px)); }
+body :is(.customer-account,.balance-editor) > .modal {
+  display:block; position:relative; width:100%; max-width:none; max-height:none; overflow:visible;
+  padding:24px; border:0; box-shadow:none; border-radius:inherit; color:inherit;
+}
+body :is(.customer-account,.balance-editor) :is(h2,h3) {
+  margin:0; padding:0; color:inherit; text-wrap:pretty; overflow-wrap:anywhere;
+}
+body .customer-account h3 { font-size:17px; letter-spacing:-.02em; }
+body dialog.customer-account > .modal .close {
+  position:absolute; top:16px; right:14px; height:42px; width:42px;
+  background:transparent; border:0; color:var(--admin-muted); font-size:22px;
+}
+.customer-account header { display:flex; align-items:center; gap:14px; padding-right:32px; }
+.customer-account .account-photo .booking-portrait {
+  width:54px; height:54px; margin:0; background:#ece8fc; color:#5642a3; font-size:18px;
+}
+.account-meta { color:var(--admin-muted); font-size:13px; font-weight:500; margin-top:3px; }
+.account-contact, .account-heading, .account-totals, .balance-counter {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.account-contact { margin:14px 0 18px; }
+.account-contact div { display:grid; gap:2px; overflow-wrap:anywhere; font-size:14px; }
+body :is(.customer-account,.balance-editor) .account-link {
+  background:none; border:0; padding:0 6px; min-height:42px; font-size:14px;
+  font-weight:650; color:var(--admin-primary); border-radius:9px; white-space:nowrap;
+}
+body :is(.customer-account,.balance-editor) .account-link:enabled:hover,
+body .customer-account .close:hover { background:#eeeafb; }
+.account-loyalty {
+  border-radius:14px; background:#f6f4ff; border:1px solid #e2dcf6; padding:8px 16px 16px;
+}
+.account-loyalty .account-heading { margin-right:-6px; }
+.account-totals { margin:5px 0 12px; font-weight:600; font-size:15px; }
+.account-totals strong { color:#5841aa; }
+.account-stamps { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:7px; }
+.account-stamps span {
+  display:grid; place-items:center; aspect-ratio:1; color:#777090; font-size:13px; font-weight:600;
+  background:white; border:1px dashed #c4b9e5; border-radius:50%;
+}
+.account-stamps .stamped { color:white; background:var(--admin-primary); border:1px solid var(--admin-primary); }
+.account-stamps svg { display:block; width:100%; height:100%; }
+.account-loyalty .account-meta { margin-top:11px; }
+.account-packages { margin-top:16px; }
+.account-package-row {
+  display:grid; align-items:center; gap:12px; padding:12px 0; font-size:14px;
+  grid-template-columns:auto minmax(0,1fr) auto auto; border-top:1px solid var(--admin-line);
+}
+.account-package-row:last-child { padding-bottom:0; }
+.account-package-row .addon-icon { width:38px; height:38px; border-radius:10px; }
+.account-package-row .addon-icon svg { width:23px; height:23px; }
+.account-package-row .account-meta { font-size:12px; }
+.account-package-row strong { white-space:nowrap; }
+.balance-fields { margin:20px 0; display:grid; gap:16px; font-size:15px; font-weight:600; }
+.balance-fields label { display:grid; gap:6px; min-width:0; font-size:14px; }
+.balance-dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.balance-fields :is(select,input) {
+  display:block; color:var(--admin-ink); border:1px solid #d9d6e6; background:white; width:100%;
+  min-width:0; height:44px; border-radius:9px; padding:6px 10px; font-size:15px; font-weight:500;
+}
+.balance-fields .balance-counter div {
+  display:grid; grid-template-columns:44px 56px 44px; border:1px solid #dad4ed;
+  border-radius:10px; background:#f7f5ff;
+}
+.balance-fields .balance-counter input {
+  appearance:textfield; border:solid #e6e0f2; border-width:0 1px; border-radius:0;
+  font-size:18px; font-weight:700; text-align:center; padding:0;
+}
+.balance-fields .balance-counter input::-webkit-inner-spin-button,
+.balance-fields .balance-counter input::-webkit-outer-spin-button { appearance:none; margin:0; }
+body .balance-editor .balance-counter button { font-size:22px; min-height:44px; }
+.balance-counter button:disabled { opacity:.35; cursor:default; }
+.balance-actions { display:flex; gap:10px; justify-content:flex-end; }
+.balance-actions button { min-height:44px; min-width:105px; padding:8px 14px; }
+.balance-error:not(:empty) { margin:8px 0 12px; font-size:14px; color:#9e2343; }
+@media(max-width:490px) {
+  body :is(.customer-account,.balance-editor) > .modal { padding:18px 16px; }
+  .account-loyalty { padding-inline:12px; }
+  .account-stamps { gap:4px; }
+  .account-stamps span { font-size:11px; }
+  .account-package-row { grid-template-columns:minmax(0,1fr) auto auto; gap:7px; }
+  .account-package-row .addon-icon { display:none; }
+  .balance-fields :is(select,input) { font-size:16px; }
+}
+@media(max-width:385px) {
+  .balance-dates { grid-template-columns:1fr; }
+  .account-stamps { grid-template-columns:repeat(5,1fr); gap:8px; }
+  .account-stamps span { width:30px; justify-self:center; }
+}

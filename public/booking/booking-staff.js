@@ -113,6 +113,7 @@ async function saveBookingMembers(members) {
 }
 
 function lockStaffWorkspace() {
+  window.bookingCustomerAccount?.close();
   window.bookingLoyaltyUI?.clear();
   staffWorkspaceVersion++;
   document.getElementById('access-reports')?.remove();
@@ -222,6 +223,7 @@ async function loadStaffWorkspace({afterSignIn = false} = {}) {
     drawMembers();
     window.bookingLoyaltyUI?.enable();
     if (entryParams.get('section')==='loyalty' && !bookingDemo) window.bookingLoyaltyUI?.open();
+    else if (entryParams.get('section')==='customers') customerNav.click();
     else restoreBookingView();
     refreshBookingCalendars();
     if (document.getElementById('sales').classList.contains('active')) renderSales();

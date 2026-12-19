@@ -4,7 +4,7 @@ import {createHmac} from 'node:crypto';
 import {bookingLoyalty} from '../server/booking/loyalty.mjs';
 
 function roster(members){
-  return {from:()=>({select:()=>({eq:()=>({single:async()=>({data:{members}})})})})};
+  return {from:()=>({select:()=>({eq:()=>({single:async()=>({data:{members,revision:27}})})})})};
 }
 for(const type of ['Regular','Member'])test('booking loyalty accepts '+type+' customers and signs only allowed fields',async()=>{
   process.env.BOOKING_GOOGLE_SESSION_KEY='test-only';
@@ -56,4 +56,43 @@ test('ambiguous and changed phone records cannot issue a QR',async()=>{
     const result=await bookingLoyalty(roster(members),'staff',{action:'loyalty-create',customerId:'1',court:1,hours:1,phone:members.length===1?'0890000000':sam.phone},status=>status);
     assert.equal(result,409);
   }
+});
+
+const sam={id:'c1',name:'Sam',phone:'0812345678',type:'Regular'};
+const edit={action:'loyalty-adjust',customerId:sam.id,phone:'+66 81 234 5678',stamps:8,freePlays:1,expectedVersion:3};
+test('customer loyalty signs the roster revision and derives the total without trusting identity or balance overrides',async()=>{
+  process.env.BOOKING_GOOGLE_SESSION_KEY='test-only';
+  for(const action of ['loyalty-customer','loyalty-adjust']){
+    const db={...roster([sam]),rpc:async(name,{request,signature})=>{
+      assert.equal(name,'booking_loyalty');
+      const {issued,...args}=JSON.parse(request);
+      assert.ok(Number.isSafeInteger(issued));
+      assert.deepEqual(args,{actor:'staff',action,customerId:sam.id,rosterRevision:27,
+        ...(action==='loyalty-adjust'?{balance:18,expectedVersion:3}:{})});
+      assert.equal(signature,createHmac('sha256','test-only').update('booking-loyalty-v1:'+request).digest('hex'));
+      return {data:{balance:18,stamps:8,freePlays:1}};
+    }};
+    const body={...edit,action,balance:999,actor:'other',name:'Unknown',rosterRevision:0};
+    const result=await bookingLoyalty(db,'staff',body,(status,data)=>({status,data}));
+    assert.equal(result.status,200);
+    assert.equal(result.data.balance,18);
+  }
+});
+test('customer loyalty rejects stale or ambiguous edits and invalid counters before signing',async()=>{
+  for(const fields of [{stamps:-1},{stamps:10},{stamps:0.5},{stamps:'5'},{freePlays:-1},{freePlays:1000},
+    {freePlays:0.5},{expectedVersion:-1},{expectedVersion:undefined},{expectedVersion:1.3}]){
+    assert.equal(await bookingLoyalty(null,'staff',{...edit,...fields},status=>status),400);
+  }
+  for(const members of [[],[{...sam,deleted:true}],[{...sam,phone:''}]]){
+    assert.equal(await bookingLoyalty(roster(members),'staff',edit,status=>status),400);
+  }
+  for(const members of [[{...sam,phone:'0888888888'}],[sam,{...sam,id:'c2'}]]){
+    assert.equal(await bookingLoyalty(roster(members),'staff',edit,status=>status),409);
+  }
+  assert.equal(await bookingLoyalty(roster([sam]),'staff',{...edit,phone:undefined},status=>status),409);
+});
+test('a concurrent scan or edit returns a conflict instead of overwriting the card',async()=>{
+  process.env.BOOKING_GOOGLE_SESSION_KEY='test-only';
+  const db={...roster([sam]),rpc:async()=>({error:{code:'PT409'}})};
+  assert.equal(await bookingLoyalty(db,'staff',edit,status=>status),409);
 });

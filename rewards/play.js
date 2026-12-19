@@ -36,8 +36,8 @@ function draw(data){
 async function player(code){
  let holder=localStorage.getItem('padelDemoPlayer')
  if(!holder){holder=crypto.randomUUID();localStorage.setItem('padelDemoPlayer',holder)}
- label.textContent='#'+holder.slice(0,6)
  const data=await rpc('demo_card',{holder,code:uuid.test(code)?code:null})
+ label.textContent='#'+(data.ref||holder.slice(0,6))
  history.replaceState(null,'',base+'/my-card')
  message.textContent=data.error||(code&&!uuid.test(code)?'Ask for a new QR code.':'')
  panel.innerHTML='<form><input maxlength="40" aria-label="Name (optional)" placeholder="Name (optional)" autocomplete="given-name"><button hidden>Save</button></form><section></section><footer><strong></strong><div></div></footer>'

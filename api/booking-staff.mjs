@@ -1,3 +1,4 @@
+import {validatePackageChanges} from '../server/booking/package-balances.mjs';
 import {duplicatePhones} from '../public/booking/customer-phone.js';
 import {bookingLoyalty} from '../server/booking/loyalty.mjs';
 import {applyLessonChanges,sendLessonNotices} from '../server/booking/lesson-events.mjs';
@@ -223,7 +224,7 @@ export default async function handler(req, res) {
       return send(response.status, await response.json());
     }
 
-    if (action === 'loyalty-create' || action === 'loyalty-log') {
+    if (['loyalty-create','loyalty-log','loyalty-customer','loyalty-adjust'].includes(action)) {
       if (!['owner','front_desk'].includes(role)) return send(403,{error:'Staff access required.'});
       return await bookingLoyalty(db,user.id,body,send);
     }
@@ -266,6 +267,15 @@ export default async function handler(req, res) {
       const current = await bookingCalendarAccess(db,user.id,'read');
       if (current.error) return send(503,{error:'Calendar unavailable.'});
       if (current.data?.revision !== revision) return send(409,{error:'Calendar changed. Reload and try again.'});
+      if (key === 'success-booking-packages-v1') {
+        const roster = await db.from('booking_member_roster').select('members').eq('id',1).single();
+        if (roster.error || !roster.data) return send(503,{error:'Could not check customers.'});
+        try {
+          validatePackageChanges(current.data.records, rows, roster.data.members);
+        } catch (error) {
+          return send(400,{error:error.message});
+        }
+      }
       if (role !== 'owner') rows = preserveOwnerBookingFields(key,current.data.records[key] ?? [],rows);
       let output={...current.data.records,[key]:rows},changes=[];
       if (key === 'success-padel-bookings') {
