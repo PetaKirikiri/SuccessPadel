@@ -3,7 +3,7 @@
 <head>
 <style>@layer booking-legacy; @import url('/booking/calendar-tone.css?v=hour-cell-hover') layer(booking-legacy);</style>
 <link rel="stylesheet" href="/booking/vendor/ambientcss/dist/ambient.css">
-<link rel="stylesheet" href="/booking/ambient-booking.css?v=slot-range">
+<link rel="stylesheet" href="/booking/ambient-booking.css?v=card-times">
 
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -1331,11 +1331,9 @@ draw = () => {
         }
         cell.title=[cell.title,description].join('\n');
         head.replaceChildren(people,head.parentElement.querySelector('.court-time-range'));
-        const placed=bookedAt(b);
-        if(placed && Number(b.duration)>=60) footer.prepend(memberNode('span','Booked '+placed,'court-created'));
         footer.append(payment);
         head.parentElement.append(footer);
-        cell.setAttribute('aria-label',description+' · '+slotRange(b.time,b.duration)+' · '+payment.title+(placed?' · Booked '+placed:''));
+        cell.setAttribute('aria-label',description+' · '+slotRange(b.time,b.duration)+' · '+payment.title);
       }
     }
   }
