@@ -48,6 +48,8 @@
     { "source": "/bookings", "destination": "/booking/index.html" },
     { "source": "/bookings/", "destination": "/booking/index.html" },
     { "source": "/rules/", "destination": "/rain-policy/index.html" },
+    { "source": "/loyalty-card", "destination": "/rewards/index.html" },
+    { "source": "/loyalty-card/", "destination": "/rewards/index.html" },
     { "source": "/rewards", "destination": "/rewards/index.html" },
     { "source": "/rewards/", "destination": "/rewards/index.html" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

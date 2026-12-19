@@ -29,7 +29,7 @@ async function desk(){
    button.disabled=true
    sessionStorage.setItem('deskTicket',ticket)
    const canvas=document.createElement('canvas')
-   await QRCode.toCanvas(canvas,location.origin+'/rewards#'+ticket,{width:600})
+   await QRCode.toCanvas(canvas,location.origin+'/loyalty-card#'+ticket,{width:600})
    result.replaceChildren(canvas)
    await check(ticket)
  }
@@ -68,3 +68,4 @@ async function player(){
  panel.querySelector('footer div').textContent=data.visit+(data.visit===1?' visit':' visits')
 }
 (location.search==='?desk'?desk():player()).catch(fail)
+window.addEventListener('hashchange',()=>{if(location.hash && location.search!=='?desk')player().catch(fail)})
