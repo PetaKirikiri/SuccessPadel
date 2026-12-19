@@ -32,6 +32,25 @@ test('only recognizable trailing coaching labels move to the staff note', () => 
   assert.equal(customerDisplay({name:'Alex Smith',nickname:'Al C Tong'}).display,'Al');
 });
 
+test('explicit coach labels keep unfamiliar names, mixed scripts and multiple coaches in notes', () => {
+  for (const [name, note] of [
+    ['Alex Dale โค้ช david','โค้ช david'],
+    ['Alex Dale โค้ช สมชาย','โค้ช สมชาย'],
+    ['Alex Dale (Coach Lee)','Coach Lee'],
+    ['Alex Dale C David (Coach Lee)','C David · Coach Lee'],
+    ['Alex Dale (Coach Tong)','Coach Tong'],
+  ]) {
+    const row = customerDisplay({name});
+    assert.equal(row.display,'Alex Dale');
+    assert.equal(row.compactNote,note);
+  }
+  for (const name of ['โค้ช หนึ่ง','โค้ช สมชาย','Coach Lee','โค้ชหนึ่ง']) {
+    const row = customerDisplay({name});
+    assert.equal(row.display,name);
+    assert.equal(row.note,'');
+  }
+});
+
 test('family labels are readable even with malformed parentheses', () => {
   for (const [name,expected,relation] of [
     ['Robin (Dad)','Robin','Dad'], ['Terry (MomX','Terry','Mum'], ['Benji (Son)','Benji','Son'],

@@ -30,11 +30,16 @@ function customerDisplay(member) {
       if (prefix[1] !== clean(member.cardNumber)) membership.unshift(prefix[1]);
       name = name.slice(prefix[0].length);
     }
-    const coaching = name.match(coach);
-    if (coaching && (isNickname || coaching.index > 0)) {
-      annotations.push(coaching[1]);
+    // Explicit trailing labels can name other coaches. Leave a leading title on the person.
+    const coachLabel = /\s+(\(coach\s+[\p{L}\p{M}]+\)|(?:โค้ช|โค๊ช)\s+[\p{L}\p{M}]+)$/iu;
+    const coaches = [];
+    for (;;) {
+      const coaching = name.match(coachLabel) || name.match(coach);
+      if (!coaching || (!isNickname && coaching.index === 0)) break;
+      coaches.unshift(coaching[1].replace(/^\((.*)\)$/,'$1'));
       name = name.slice(0,coaching.index);
     }
+    annotations.push(...coaches);
     // "Son" can be a surname. A lowercase role or an explicit parenthesis is a stronger cue.
     const familyRole = part => part.match(role) || part.match(/\s+(son)$/);
     const parts = name.split(/\s*(,|&|\+|\/|\band\b)\s*/i);
