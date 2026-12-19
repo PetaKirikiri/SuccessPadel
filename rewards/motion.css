@@ -1,0 +1,13 @@
+section span{position:relative}
+.hit{animation:press .72s both}
+.hit:after,.unlock:after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #dcfa57;animation:ripple .55s .26s both}
+.unlock{animation:pop .88s .62s both}
+.unlock:after{animation-delay:.98s}
+.unlock:before{content:"";position:absolute;width:5px;height:5px;background:#fff;border-radius:50%;box-shadow:0 -40px #fff,28px -28px #dcfa57,40px 0 white,28px 28px #dcfa57,0 40px white,-28px 28px #dcfa57,-40px 0 white,-28px -28px #dcfa57;animation:sparks .65s .96s both}
+strong.ready{color:#dcfa57;animation:rise .45s .95s both}
+@keyframes press{0%{opacity:0;transform:translateY(-60px) scale(2) rotate(-28deg)}36%{opacity:1;transform:scale(.8) rotate(6deg)}57%{transform:scale(1.15) rotate(-3deg)}78%{transform:scale(.97)}100%{transform:none}}
+@keyframes ripple{from{opacity:1;transform:scale(.85)}to{opacity:0;transform:scale(1.65)}}
+@keyframes pop{0%,20%{background:transparent;color:#dcfa57;transform:scale(1)}40%{transform:scale(.8) rotateY(90deg)}65%{transform:scale(1.23) rotateY(360deg)}100%{transform:scale(1) rotateY(360deg)}}
+@keyframes sparks{from{opacity:0;transform:scale(.55)}35%{opacity:1}to{opacity:0;transform:scale(1.42) rotate(17deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.hit,.unlock,.hit:after,.unlock:before,.unlock:after,strong.ready{animation:none;content:none}}
