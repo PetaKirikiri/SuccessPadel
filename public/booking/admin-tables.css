@@ -168,6 +168,11 @@ body :is(#sales, #pricing, #shop) .sales-header-button {
   font: 600 14px/1.35 'DM Sans', Arial, sans-serif;
 }
 body #sales .sales-header-button[hidden] { display: none; }
+body #sales .sales-export:disabled { opacity: .5; cursor: default; }
+body #sales .sales-register-error:not(:empty) { display: block; color: #8b2638; margin-bottom: 8px; }
+@media (max-width: 700px) {
+  body #sales .sales-header-controls { order: 1; flex-basis: 100%; justify-content: flex-start; }
+}
 .sales-filter-groups {
   display: grid;
   gap: 14px;

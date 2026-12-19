@@ -399,6 +399,7 @@ for(const field of ['phone','email','line','whatsapp'])member[field]=memberField
   if(editingId===editingMember)closeMember();
 };
 const bookingIconPaths={
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   edit:'M15 5l4 4M4 20l4.5-1L21 6.5 17.5 3 5 15.5 4 20z',
   plus:'M5 12h14M12 5v14',
   later:'M12 8v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
@@ -3278,7 +3279,37 @@ function openSalesFilterDialog(mode) {
 const salesPeriodButton=bookingFilterLauncher('Today','later',()=>openSalesFilterDialog('period'));
 const salesFiltersButton=bookingFilterLauncher('Filter','filter',()=>openSalesFilterDialog('filters'));
 salesHeaderDate.before(salesPeriodButton,salesFiltersButton,salesCoach.closest('label'),salesLoanBalance);
+const salesExportButton=memberNode('button',null,'secondary sales-header-button sales-export');
+salesExportButton.type='button';
+salesExportButton.append(bookingIcon('download'),'Export CSV');
+salesExportButton.disabled=true;
+const salesExportError=memberNode('output',null,'sales-register-error');
+salesExportError.setAttribute('role','alert');
+salesHeaderControls.after(salesExportButton);
+salesHeaderControls.closest('header').after(salesExportError);
 salesPage.querySelector('.sales-filters').remove();
+
+function clearSalesExport(){
+  salesExportButton.disabled=true;
+  salesExportButton.onclick=null;
+  salesExportError.textContent='';
+}
+function setSalesExport(kind,range,headers,rows){
+  if(!rows.length || bookingGuest || bookingStaffRole!=='owner')return;
+  const workspace=staffWorkspaceVersion;
+  const version=salesRenderVersion;
+  salesExportButton.disabled=false;
+  salesExportButton.onclick=()=>{
+    if(version!==salesRenderVersion || workspace!==staffWorkspaceVersion ||
+       bookingStaffRole!=='owner' || !salesPage.classList.contains('active'))return;
+    salesExportError.textContent='';
+    try {
+      downloadBookingReport(reportFilename(kind,range),headers,rows);
+    }catch{
+      salesExportError.textContent='Could not export report. Try again.';
+    }
+  };
+}
 
 const reportCategories=document.createElement('div');
 reportCategories.setAttribute('role','group');
@@ -3674,11 +3705,22 @@ function renderDailySales(bills, range, methods, matches) {
     }
   }
   entries.sort((first, second) => second.timestamp - first.timestamp);
+  const columns=['Date','Time (Bangkok)','Item or service','Payment method or status','Amount (THB)'];
+  const details=entries.some(entry=>entry.cancellationDetails);
+  const samples=entries.some(entry=>entry.sample);
+  if(details)columns.push('Cancellation details');
+  if(samples)columns.push('Sample');
+  const exportRows=[];
   let cents = 0;
   for (const entry of entries) {
     const row = body.insertRow();
     const time = salesReceiptTime.format(entry.timestamp);
-    const when = showDate ? memberDate(salesReceiptDate.format(entry.timestamp))+' · '+time : time;
+    const date = salesReceiptDate.format(entry.timestamp);
+    const when = showDate ? memberDate(date)+' · '+time : time;
+    const values=[date,time,entry.item,entry.method,entry.amount];
+    if(details)values.push(entry.cancellationDetails);
+    if(samples)values.push(entry.sample?'Yes':'');
+    exportRows.push(values);
     for (const value of [when, entry.item, entry.method, entry.amount === undefined ? '—' : formatPrice(entry.amount)]) {
       row.insertCell().textContent = value;
     }
@@ -3701,14 +3743,21 @@ function renderDailySales(bills, range, methods, matches) {
     empty.textContent = salesActivity === 'cancellations' ? 'No cancellations recorded for this period' : 'No activity recorded for this period';
   }
   if (salesActivity !== 'cancellations') {
-  const footer = table.querySelector('table').createTFoot();
-  const total = footer.insertRow();
-  const label = memberNode('th',entries.some(entry=>entry.sample)?'Total received · includes samples':'Total received');
-  label.colSpan = 3;
-  label.scope = 'row';
-  total.append(label);
-  total.insertCell().textContent = formatPrice(cents / 100);
+    const total = table.querySelector('table').createTFoot().insertRow();
+    const label = memberNode('th',samples?'Total received · includes samples':'Total received');
+    label.colSpan = 3;
+    label.scope = 'row';
+    total.append(label);
+    total.insertCell().textContent = formatPrice(cents / 100);
+    if (entries.length) {
+      const totals=Array(columns.length).fill('');
+      totals[2]=label.textContent;
+      totals[4]=cents/100;
+      exportRows.push(totals);
+    }
   }
+  const category=activeSalesCategory==='all'?'':activeSalesCategory+'-';
+  setSalesExport(category+(salesActivity==='all'?'all-activity':salesActivity),range,columns,exportRows);
   salesLoanBalance.hidden = true;
   salesPage.querySelector('.sales-totals').hidden = true;
   salesPage.querySelector('.sales-methods').replaceChildren();
@@ -3744,16 +3793,22 @@ async function renderLessonUsage([from,to],version){
     error.textContent='Could not load lesson hours. Try again.';
     return;
   }
-  const hours=minutes=>new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(minutes/60);
+  const hours=minutes=>Number((minutes/60).toFixed(2));
+  const exportRows=[];
   for(const usage of rows){
     const row=body.insertRow();
-    for(const value of [usage.customer,usage.course,usage.lessons,hours(usage.minutes),usage.late])row.insertCell().textContent=value;
+    const values=[usage.customer,usage.course,usage.lessons,hours(usage.minutes),usage.late];
+    exportRows.push(values);
+    for(const value of values)row.insertCell().textContent=value;
   }
   if(rows.length){
     const total=table.querySelector('table').createTFoot().insertRow();
     const label=memberNode('th','Total');label.colSpan=2;label.scope='row';total.append(label);
-    for(const value of [rows.reduce((sum,row)=>sum+row.lessons,0),
-      hours(rows.reduce((sum,row)=>sum+row.minutes,0)),rows.reduce((sum,row)=>sum+row.late,0)])total.insertCell().textContent=value;
+    const totals=[rows.reduce((sum,row)=>sum+row.lessons,0),
+      hours(rows.reduce((sum,row)=>sum+row.minutes,0)),rows.reduce((sum,row)=>sum+row.late,0)];
+    for(const value of totals)total.insertCell().textContent=value;
+    exportRows.push(['Total','',...totals]);
+    setSalesExport('lesson-usage',[from,to],labels,exportRows);
   }else{
     const empty=body.insertRow().insertCell();
     empty.colSpan=labels.length;empty.className='sales-empty';
@@ -3763,6 +3818,8 @@ async function renderLessonUsage([from,to],version){
 
 function renderSales(){
   const version=++salesRenderVersion;
+  clearSalesExport();
+  if(bookingGuest || bookingStaffRole!=='owner')return;
   const date=salesDate.value;
   reportCategories.hidden=showingCoachPayouts;
   for(const button of reportCategories.querySelectorAll('[data-category]'))
@@ -3836,6 +3893,7 @@ function renderSales(){
   let billed=0,received=0,balance=0;
   const byMethod=new Map();
   const visibleBills=bills.filter(bill=>bill.category==='coaches'&&(!salesCoach.value||salesCoach.value===bill.coach));
+  const payoutRows=[];
   for(const bill of visibleBills){
     const amount=bill.payments.reduce((sum,payment)=>sum+payment.amount,0);
     const due=bill.total===null?null:Math.max(0,bill.total-amount);
@@ -3865,7 +3923,10 @@ function renderSales(){
       const repaid=bill.coach==='David'?readCoachLoan().entries.reduce((sum,payment)=>sum+(payment.bookingKey===loanId?payment.deduction:0),0):0;
       const input=document.createElement('input');
       input.type='number';input.min='0';input.step='0.01';
-      input.value=Number.isFinite(bill.payout?.amount)?Math.max(0,bill.payout.amount-repaid/100):'';
+      const pay=Number.isFinite(bill.payout?.amount)?Math.max(0,bill.payout.amount-repaid/100):'';
+      input.value=pay;
+      payoutRows.push([bill.booking.date,bill.customer,sessionLabel,bill.coach,bill.lessonRevenue,
+        bill.coach==='David'?repaid/100:'',pay]);
       input.placeholder='Rate not set';
       input.setAttribute('aria-label','Pay coach for '+bill.customer+' (฿)');
       const symbol=memberNode('span','฿');
@@ -3990,11 +4051,12 @@ function renderSales(){
   if(coachingView){
     const summary=body.insertRow();
     summary.className='sales-table-summary';
+    const coachPay=loanTotals?.netPay??Math.max(0,knownPayout-
+      (visibleBills.some(bill=>bill.coach==='David')
+        ?readCoachLoan().entries.reduce((sum,entry)=>sum+(entry.date===date&&entry.source!=='direct'?entry.deduction:0),0)/100:0));
     const summaryValues=[
-      memberDate(date),'Total',visibleBills.length+' lessons'+(unpriced?' · '+unpriced+' without a rate':''),
-      formatPrice(loanTotals?.netPay??Math.max(0,knownPayout-
-        (visibleBills.some(bill=>bill.coach==='David')
-          ?readCoachLoan().entries.reduce((sum,entry)=>sum+(entry.date===date&&entry.source!=='direct'?entry.deduction:0),0)/100:0))),
+      memberDate(date),'Total',visibleBills.length+(visibleBills.length===1?' lesson':' lessons')+(unpriced?' · '+unpriced+' without a rate':''),
+      formatPrice(coachPay),
       loanTotals?formatPrice(loanTotals.repaid):'—',
       loanTotals?formatPrice(loanTotals.balance):'—',
       loanTotals?formatPrice(loanTotals.netPay):'—',
@@ -4018,17 +4080,25 @@ function renderSales(){
       row.className='sales-loan-row';
       const values=[memberDate(entry.date),'David',entry.source==='direct'?'Direct loan repayment':'Loan deduction from coach pay',
         '',formatPrice(entry.deduction/100),'','','','','','',''];
+      payoutRows.push([entry.date,'',values[2],'David','',entry.deduction/100,'']);
       for(const value of values)row.insertCell().textContent=value;
     }
     if(loanTotals)for(const entry of readCoachLoan().adjustments??[]){
       if(entry.date!==date)continue;
       const row=body.insertRow();
       row.className='sales-loan-row';
-      for(const value of [memberDate(entry.date),'','Loan balance adjustment · '+formatPrice(entry.balance/100),'','','','','','','','','']){
+      const description='Loan balance adjustment · '+formatPrice(entry.balance/100);
+      payoutRows.push([entry.date,'',description,'David','','','']);
+      for(const value of [memberDate(entry.date),'',description,'','','','','','','','','']){
         row.insertCell().textContent=value;
       }
     }
     body.append(summary);
+    if(payoutRows.length){
+      payoutRows.push([date,'Total',summaryValues[2],salesCoach.value,lessonRevenue,loanTotals?.repaid,coachPay]);
+      setSalesExport('coach-payouts',[date,date],
+        ['Date','Customer','Session','Coach','Price (THB)','Loan repaid (THB)','Pay coach (THB)'],payoutRows);
+    }
     const columnOrder=[0,1,2,7,4,3];
     for(const row of [headers,...body.rows]){
       const cells=Array.from(row.cells);
@@ -4478,5 +4548,5 @@ body .sales-register .sales-totals[hidden]{display:none}
 body dialog .member-editor{max-height:90dvh;overflow:auto}
 #member-monthsRemaining{align-self:center;padding:8px;background:#f5f2fa;border-radius:6px}
 .report-categories:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.booking-dialog label[hidden]{display:none}
-</style><script src="/booking/booking-staff.js?v=customer-balance1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=package-payment1"><link rel="stylesheet" href="/booking/admin-tables.css?v=shop-filter-grid"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=6"></script><link rel="stylesheet" href="/booking/customer-account.css?v=photos1">
+</style><script src="/booking/report-export.js?v=1"></script><script src="/booking/booking-staff.js?v=report-export1"></script><link rel="stylesheet" href="/booking/admin-navigation.css?v=staff-dialog"><script src="/booking/admin-navigation.js?v=staff-dialog"></script><link rel="stylesheet" href="/booking/dialogs.css?v=package-payment1"><link rel="stylesheet" href="/booking/admin-tables.css?v=report-export1"><style>#court-calendar.select-lesson-slot .calendar-head,#court-calendar.select-lesson-slot .calendar-row{grid-template-columns:70px repeat(2,minmax(0,1fr))}#court-calendar.select-lesson-slot{align-content:start;grid-auto-rows:auto}#court-calendar.select-lesson-slot .calendar-row>div:has(.court-coaching-offer){display:grid;align-content:start}#court-calendar.select-lesson-slot .court-coaching-offer{display:block;width:100%;height:auto;padding:3px}#court-calendar.select-lesson-slot .court-event{position:relative;inset:auto;width:100%;height:auto;min-height:48px}</style><link rel="stylesheet" href="/booking/guest-checkout.css?v=booking-choices-2"><script src="/booking/guest-checkout.js?v=booking-choices-2"></script><script src="/booking/guest-calendar.js?v=booking-choices-2"></script><script src="/booking/calendar-clock.js?v=3"></script><link rel="stylesheet" href="/booking/loyalty.css?v=5"><script type="module" src="/booking/loyalty.js?v=6"></script><link rel="stylesheet" href="/booking/customer-account.css?v=photos1">
 <script type="module" src="/booking/customer-account.js?v=photos1"></script></body></html>

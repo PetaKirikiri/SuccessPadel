@@ -115,6 +115,8 @@ async function saveBookingMembers(members) {
 function lockStaffWorkspace() {
   window.bookingCustomerAccount?.close();
   window.bookingLoyaltyUI?.clear();
+  salesRenderVersion++;
+  clearSalesExport();
   staffWorkspaceVersion++;
   document.getElementById('access-reports')?.remove();
   loanRevision = undefined;
@@ -224,6 +226,7 @@ async function loadStaffWorkspace({afterSignIn = false} = {}) {
     window.bookingLoyaltyUI?.enable();
     if (entryParams.get('section')==='loyalty' && !bookingDemo) window.bookingLoyaltyUI?.open();
     else if (entryParams.get('section')==='customers') customerNav.click();
+    else if (entryParams.get('section')==='sales' && roster.role==='owner') salesNav.click();
     else restoreBookingView();
     refreshBookingCalendars();
     if (document.getElementById('sales').classList.contains('active')) renderSales();
@@ -577,17 +580,13 @@ function openAccessReport(role) {
   }
   form.onsubmit = event => {event.preventDefault(); void refresh();};
   download.onclick = () => {
-    const csvCell = value => {
-      const safe = typeof value === 'string' && /^\s*[=+@-]/.test(value) ? "'" + value : String(value);
-      return '"' + safe.replace(/"/g, '""') + '"';
-    };
-    const csv = [headers, ...cells].map(row => row.map(csvCell).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'booking-payments.csv';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (!accountant || bookingStaffRole!=='accountant' || !page.isConnected || download.hidden) return;
+    error.textContent = '';
+    try {
+      downloadBookingReport('booking-payments.csv', headers, cells);
+    } catch {
+      error.textContent = 'Could not export report. Try again.';
+    }
   };
   void refresh();
 }
