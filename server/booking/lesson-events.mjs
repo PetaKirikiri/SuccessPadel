@@ -83,11 +83,15 @@ function validateSlot(booking, reservations, windows, previous) {
       throw Error('Lesson time unavailable.');
     }
   } else if (!booking.eventId) {
-    const publicBooking = previous?.bookedBy === 'Online booking' || previous?.paymentMethod === 'chillpay';
-    const existingPublicDuration = publicBooking && !isLesson(previous) && !previous.eventId &&
-      previous.duration === duration && [90,120].includes(duration);
-    if (start % 60 !== 0 || (duration !== 60 && !existingPublicDuration)) {
-      throw Error('Choose a full hour on the calendar.');
+    if (start % 60 !== 0) throw Error('Choose a start time on the hour.');
+    if (![30, 60, 90, 120].includes(duration)) throw Error('Choose 30, 60, 90 or 120 minutes.');
+    if (previous && !isLesson(previous) && !previous.eventId && previous.duration !== duration) {
+      // A move can keep its checkout quote or recorded payments. Resizing cannot.
+      if (previous.bookedBy === 'Online booking' || previous.paymentMethod === 'chillpay' ||
+          previous.paid || previous.paidAmount > 0 || previous.splitPayments?.length ||
+          previous.salesReceipts?.some(payment => payment.amount > 0)) {
+        throw Error('Keep the original booking duration.');
+      }
     }
   }
   if (reservations.some(other => other !== booking &&

@@ -3,7 +3,7 @@
 <head>
 <style>@layer booking-legacy; @import url('/booking/calendar-tone.css?v=hour-cell-hover') layer(booking-legacy);</style>
 <link rel="stylesheet" href="/booking/vendor/ambientcss/dist/ambient.css">
-<link rel="stylesheet" href="/booking/ambient-booking.css?v=card-times">
+<link rel="stylesheet" href="/booking/ambient-booking.css?v=half-hour">
 
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -99,6 +99,16 @@ dashboard.innerHTML='<div class="calendar-toolbar"><button class="secondary" id=
 document.querySelector('.sidebar').style.display='none'; document.querySelector('.topbar').style.display='none';
 const day=document.getElementById('day'); let bookings=[]; try{bookings=storedRows('success-padel-bookings')}catch{}
 const closingMinute=22*60;
+const playDurations=[30,60,90,120];
+function availablePlayMinutes(reservations,date,court,start,editing){
+  let end=closingMinute;
+  for(const row of reservations){
+    if(row.court!==court || !bookingOccursOn(row,date) || (editing && sameCourtBooking(row,editing)))continue;
+    const otherStart=minutes(row.time);
+    if(otherStart<end && otherStart+Number(row.duration)>start)end=otherStart;
+  }
+  return Math.max(0,end-start);
+}
 function clockLabel(time){const [h,m]=time.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`}
 function slotRange(start, duration){
   const end=minutes(start)+Number(duration);
@@ -129,8 +139,10 @@ function draw(){let grid=document.getElementById('court-calendar');grid.replaceC
 }).join('');grid.append(heading);for(const t of rows){const row=document.createElement('div');row.className='calendar-row';row.innerHTML=`<div class="time-label">${hourLabel(t)}</div>`;for(const court of courtNames){const cell=document.createElement('button');cell.className='calendar-cell';const b=bookings.find(b=>bookingOccursOn(b,day.value)&&b.court===court&&minutes(t)>=minutes(b.time)&&minutes(t)<minutes(b.time)+b.duration);if(b){cell.classList.add('reserved');cell.textContent=b.time===t?b.customer:'';cell.disabled=true}else{
   const hour=t.slice(0,2)+':00';
   const startMinute=minutes(hour);
-  cell.disabled=bookings.some(b=>b.court===court && bookingOccursOn(b,day.value) &&
-    minutes(b.time)<startMinute+60 && minutes(b.time)+Number(b.duration)>startMinute);
+  const free=availablePlayMinutes(bookings,day.value,court,startMinute);
+  const length=free>=60?60:!bookingGuest && free>=30?30:0;
+  cell.disabled=minutes(t)-startMinute>=length;
+  if(length===30)cell.dataset.playMinutes='30';
   cell.tabIndex=!cell.disabled && t===hour?0:-1;
   cell.dataset.slotTime=clockLabel(hour);
   cell.setAttribute('aria-label',court+' '+cell.dataset.slotTime+(cell.disabled?' unavailable':''));
@@ -142,6 +154,11 @@ document.getElementById('save').onclick=async()=>{const savedBookings=storedRows
 syncCourtPlayer();
 const credit=bookingPackage('padel');
 if(credit===false || (chosenCredit && credit?.id!==chosenCredit))return bookingError(modal,'Package unavailable. Check payment.');
+if(activity.value==='play' && (!editingCourt || editingCourt.coach || editingCourt.time!==timeInput.value ||
+   editingCourt.duration!==parseInt(duration.value) || editingCourt.court!==resource.value || editingCourt.date!==dateInput.value)){
+  if(!timeInput.value.endsWith(':00'))return bookingError(modal,'Choose a start time on the hour.');
+  if(!playDurations.includes(parseInt(duration.value)))return bookingError(modal,'Choose a listed duration.');
+}
 if(editingCourt){
   const old=editingCourt;
   const records=old.databaseSample?bookingSamples?.bookings:savedBookings;
@@ -188,12 +205,13 @@ if(editingCourt){
   }
   day.value=nextDate;
   close();refreshBookingCalendars();drawMembers();return;
-}if(activity.value==='play' && (!timeInput.value.endsWith(':00') || parseInt(duration.value)!==60))return bookingError(modal,'Choose a full hour on the calendar.');if(activity.value==='coaching'&&!coachingCourts.includes(resource.value))return bookingError(modal,'Choose a covered court for coaching.');if(activity.value==='coaching'&&!eligibleCoaches(dateInput.value,timeInput.value,Number(product.value),reservations).includes(coach))return bookingError(modal,'Coach unavailable');const walkIn=customer.value==='New customer';if(walkIn&&!walkName.value.trim()){walkName.focus();walkName.reportValidity();return}if(!rows.includes(timeInput.value))return bookingError(modal,'Choose a quarter-hour start time.');if(![30,60,90,120].includes(parseInt(duration.value)))return bookingError(modal,'Choose a listed duration.');const b={id:crypto.randomUUID(),createdAt:new Date().toISOString(),bookedBy:bookingOperator(),coach,coachingNote:coach?coachingNote.value.trim()||null:null,activity:activity.value,product:activity.value==='coaching'?(product.value==='60'?'normal-coaching':'coaching-match'):null,date:dateInput.value,time:timeInput.value,court:resource.value,duration:parseInt(duration.value),membership:courtMemberRate().member?'Member':'Non-member',customer:walkIn?walkName.value.trim():customer.value.split(' · ')[0],customerId:padelCustomerId(),players:newCourtPlayers.value.slice(1).filter(Boolean),packageId:null,paid:false,requestedPaymentMethod:padelPayment.value,price:override.checked?Number(amount.value):rate()};
+}
+if(activity.value==='coaching'&&!coachingCourts.includes(resource.value))return bookingError(modal,'Choose a covered court for coaching.');if(activity.value==='coaching'&&!eligibleCoaches(dateInput.value,timeInput.value,Number(product.value),reservations).includes(coach))return bookingError(modal,'Coach unavailable');const walkIn=customer.value==='New customer';if(walkIn&&!walkName.value.trim()){walkName.focus();walkName.reportValidity();return}if(!rows.includes(timeInput.value))return bookingError(modal,'Choose a quarter-hour start time.');const b={id:crypto.randomUUID(),createdAt:new Date().toISOString(),bookedBy:bookingOperator(),coach,coachingNote:coach?coachingNote.value.trim()||null:null,activity:activity.value,product:activity.value==='coaching'?(product.value==='60'?'normal-coaching':'coaching-match'):null,date:dateInput.value,time:timeInput.value,court:resource.value,duration:parseInt(duration.value),membership:courtMemberRate().member?'Member':'Non-member',customer:walkIn?walkName.value.trim():customer.value.split(' · ')[0],customerId:padelCustomerId(),players:newCourtPlayers.value.slice(1).filter(Boolean),packageId:null,paid:false,requestedPaymentMethod:padelPayment.value,price:override.checked?Number(amount.value):rate()};
 if(credit)Object.assign(b,creditPayment(credit,b.customer));
 else Object.assign(b,splitBookingFields(b.price));
 if(!b.date||!Number.isFinite(b.price)||b.price<0||minutes(b.time)+b.duration>closingMinute)return bookingError(modal,'Check the booking date, duration and price.');if(reservations.some(x=>bookingOccursOn(x,b.date)&&x.court===b.court&&minutes(x.time)<minutes(b.time)+b.duration&&minutes(b.time)<minutes(x.time)+x.duration))return bookingError(modal,'Court already booked');if(!credit&&!b.splitPayments?.length&&!confirmBookingPayment(b,padelPayment.value,'save'))return;const next=[...savedBookings,b];try{await writeCalendarRows('success-padel-bookings',next)}catch(error){return bookingError(modal,calendarSaveMessage(error))}day.value=b.date;refreshBookingCalendars();close();drawMembers()};
 const originalDraw=draw;draw=function(){originalDraw();const calendarRows=[...document.querySelectorAll('.calendar-row')];calendarRows.forEach((row,i)=>{row.classList.toggle('hour-start',i%4===0);row.querySelectorAll('.calendar-cell.reserved').forEach(cell=>{if(!cell.textContent)cell.classList.add('reserved-continuation');const courtIndex=[...row.children].indexOf(cell)-1;const next=calendarRows[i+1]?.children[courtIndex+1];if(next?.classList.contains('reserved')&&!next.textContent)cell.classList.add('reserved-continues')})})};
-modal.querySelector('p').remove(); type.querySelector('option[value="coach"]').remove(); document.getElementById('new').remove(); duration.innerHTML=[30,60,90,120].map(n=>`<option ${n===60?'selected':''}>${n} min</option>`).join(''); setResources();draw();
+modal.querySelector('p').remove(); type.querySelector('option[value="coach"]').remove(); document.getElementById('new').remove(); duration.innerHTML=playDurations.map(n=>`<option ${n===60?'selected':''}>${n} min</option>`).join(''); setResources();draw();
 const sidebar=document.querySelector('.sidebar');sidebar.style.display='grid';
 sidebar.innerHTML = `
   <div class="board-brand"><img src="/brand/logo-padel.webp" alt="Success Padel"></div><nav class="club-brand" aria-label="Calendars">
@@ -540,6 +558,25 @@ lessonTimeField.append(chooseLessonTime);
 productField.after(lessonTimeField, coachField);
 let selectedLessonSlot = null;
 let editingCourt=null;
+let playDuration='60 min';
+function updatePlayDuration(){
+  if(!modal.open)return;
+  const old=editingCourt;
+  const fixed=old && !old.coach && old.activity!=='coaching' && (
+    old.bookedBy==='Online booking' || old.paymentMethod==='chillpay' || bookingIsPaid(old) ||
+    old.paidAmount>0 || old.splitPayments?.length || old.salesReceipts?.some(payment=>payment.amount>0));
+  duration.disabled=Boolean(fixed);
+  duration.value=fixed?old.duration+' min':playDuration;
+  const free=availablePlayMinutes(bookings,dateInput.value,resource.value,minutes(timeInput.value),old);
+  if(!fixed)durationLimit(duration,free);
+  setSlotContext(modal,dateInput.value,timeInput.value);
+  if(free<parseInt(duration.value))bookingError(modal,'Court unavailable. Choose another court.');
+}
+duration.addEventListener('change',()=>{
+  if(activity.value!=='play')return;
+  playDuration=duration.value;
+  setSlotContext(modal,dateInput.value,timeInput.value);
+});
 
 function availableLessonTimes(date, court, length, reservations) {
   if (!coachingCourts.includes(court)) return [];
@@ -649,16 +686,19 @@ function updateActivity() {
     if (!names.length) coachSelect.add(new Option('Unavailable',''));
   }
   if (!coaching) header.textContent = resource.value;
-  if(!coaching && !editingCourt)duration.value='60 min';
-  duration.disabled = true;
   duration.closest('.field').hidden = coaching;
-  if (coaching) duration.value = product.value + ' min';
+  if (coaching) {
+    duration.disabled=true;
+    duration.value=product.value+' min';
+    if(editingCourt)setSlotContext(modal,dateInput.value,timeInput.value);
+  } else updatePlayDuration();
   refreshPrice();
 }
 activity.onchange = product.onchange = updateActivity;
 const startBooking = start;
 start = (court, time) => {
   activity.value = 'play';
+  playDuration='60 min';
   selectedLessonSlot = null;
   product.value = '60';
   coachingNote.value = '';
@@ -1337,10 +1377,15 @@ function courtEventCard(cell, kind, name, start, duration, detail, extra = '') {
   const card = document.createElement('span');
   card.className = 'court-event';
   card.dataset.kind = kind;
+  if(kind==='play' && duration===30 && !bookingGuest)card.classList.add('half-hour');
   card.style.setProperty('--slots', String(duration / 15));
   const title = document.createElement('strong');
   title.textContent = name;
   const status = memberNode('span',slotRange(start,duration),'court-time-range');
+  if(card.classList.contains('half-hour')){
+    const range=status.textContent;
+    status.replaceChildren(range.slice(0,-3),memberNode('span',range.slice(-3),'time-period'));
+  }
   const top = document.createElement('span');
   top.className = 'event-heading';
   top.append(title);
@@ -1782,7 +1827,7 @@ function formatCalendarTimes(grid){
   grid.dataset.closes=clockLabel(String(Math.floor(closingMinute/60)).padStart(2,'0')+':'+String(closingMinute%60).padStart(2,'0'));}
 const drawClockCourts=draw;draw=()=>{drawClockCourts();formatCalendarTimes(document.getElementById('court-calendar'))};const drawClockPilates=pDraw;pDraw=()=>{drawClockPilates();formatCalendarTimes(pGrid);pGrid.querySelectorAll('.calendar-row').forEach((row,i)=>{if(closingMinute-minutes(rows[i])<45)row.querySelectorAll('.calendar-cell').forEach(cell=>{if(!cell.classList.contains('reserved'))cell.disabled=true})})};
 function durationLimit(select,remaining){for(const option of select.options)option.disabled=parseInt(option.value)>remaining;if(select.selectedOptions[0]?.disabled){const valid=Array.from(select.options).filter(option=>!option.disabled);if(valid.length)select.value=valid[valid.length-1].value}}
-const previousActivityUpdate=updateActivity;updateActivity=()=>{const remaining=closingMinute-minutes(timeInput.value);durationLimit(product,editingCourt?remaining:closingMinute);activity.querySelector('option[value="coaching"]').disabled=Boolean(editingCourt)&&remaining<60;if(editingCourt&&activity.value==='coaching'&&remaining<60)activity.value='play';durationLimit(duration,remaining);previousActivityUpdate()};activity.onchange=product.onchange=updateActivity;
+const previousActivityUpdate=updateActivity;updateActivity=()=>{const remaining=closingMinute-minutes(timeInput.value);durationLimit(product,editingCourt?remaining:closingMinute);activity.querySelector('option[value="coaching"]').disabled=Boolean(editingCourt)&&remaining<60;if(editingCourt&&activity.value==='coaching'&&remaining<60)activity.value='play';previousActivityUpdate()};activity.onchange=product.onchange=updateActivity;
 const startClockCourt = start;
 start = (court, time) => {
   startClockCourt(court, time);
@@ -2466,6 +2511,7 @@ function editCourtBooking(booking){
     const option=new Option(savedDuration,savedDuration);option.dataset.editDuration='';duration.add(option);
   }
   duration.value=savedDuration;
+  playDuration=booking.coach?'60 min':savedDuration;
   if(booking.coach){
     activity.value='coaching';
     setResources(booking.court,coachingCourts);
@@ -2474,7 +2520,7 @@ function editCourtBooking(booking){
     updateActivity();
     if(!Array.from(coachSelect.options).some(option=>option.value===booking.coach))coachSelect.add(new Option(booking.coach,booking.coach));
     coachSelect.value=booking.coach;
-  }
+  }else updatePlayDuration();
   const legacyGroup=booking.preview&&booking.customer.includes(' & ')?booking.customer.split(' & '):null;
   newCourtPlayers.value=legacyGroup
     ?[...new Set([...legacyGroup,...(booking.players??[])])]
@@ -2791,7 +2837,10 @@ function slotDateTime(date, time) {
 }
 
 function setSlotContext(dialog, date, time) {
-  dialog.querySelector('.slot-context').replaceChildren(bookingIcon('later'),slotDateTime(date,time));
+  const when=dialog===modal && activity.value==='play' && time && duration.value
+    ? slotDateTime(date)+' · '+slotRange(time,parseInt(duration.value))
+    : slotDateTime(date,time);
+  dialog.querySelector('.slot-context').replaceChildren(bookingIcon('later'),when);
   dialog.querySelector('.booking-error').textContent = '';
 }
 
@@ -2879,7 +2928,7 @@ for (const calendar of [document.getElementById('court-calendar'), pGrid, timeLi
     while(last+1<highlighted.length && adjacent(last,last+1))last++;
     highlighted=highlighted.slice(first,last+1);
     const range=calendar.id==='court-calendar' && !calendar.classList.contains('select-lesson-slot')
-      ? slotRange(timeOfSlot(cell).slice(0,2)+':00',60)
+      ? slotRange(timeOfSlot(cell).slice(0,2)+':00',Number(cell.dataset.playMinutes)||60)
       : slotRange(timeOfSlot(highlighted[0]),highlighted.length*15);
     for (const slot of highlighted) {
       slot.dataset.hoverRange=range;
@@ -3150,7 +3199,8 @@ customerPicker.onkeydown=e=>{if(e.key==='Escape'&&customerPicker.open){e.prevent
 renderPeople();
 for(const input of [dateInput,timeInput]){
   input.addEventListener('change',()=>{
-    if(editingCourt)setSlotContext(modal,dateInput.value,timeInput.value);
+    if(editingCourt && activity.value==='play')updateActivity();
+    else if(editingCourt)setSlotContext(modal,dateInput.value,timeInput.value);
     updateCourtSaveVisibility();
   });
 }

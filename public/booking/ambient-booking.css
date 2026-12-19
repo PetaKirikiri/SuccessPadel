@@ -622,6 +622,39 @@ body #court-calendar .court-event[data-kind]:not(:has(.court-booking-coach)) .co
 }
 body #court-calendar .court-event .event-heading .court-booking-players {flex:0 1 auto;max-width:100%}
 body #court-calendar .court-event .event-heading .court-time-range {padding-left:3px}
+body #court-calendar .court-event.half-hour[data-kind=play]:has(.court-booking-footer) {
+  padding:0 5px;
+}
+body #court-calendar .court-event.half-hour[data-kind=play] .event-heading:has(.court-time-range) {
+  flex-direction:row; align-items:center; justify-content:space-between; padding-right:28px;
+}
+body #court-calendar .court-event.half-hour[data-kind=play] .court-booking-footer {
+  top:50%; right:4px; bottom:auto; transform:translateY(-50%);
+}
+@container (max-width: 160px) {
+  body #court-calendar .court-event.half-hour[data-kind=play] .event-heading:has(.court-time-range) {
+    flex-direction:column; align-items:flex-start; justify-content:center; gap:0; padding-right:0;
+  }
+  body #court-calendar .court-event.half-hour .event-heading .court-booking-players { max-width:calc(100% - 15px); }
+  body #court-calendar .court-event.half-hour .court-booking-player strong { font-size:11px; line-height:12px; }
+  body #court-calendar .court-event.half-hour .court-booking-player { padding-inline:0; }
+  body #court-calendar .court-event.half-hour .event-heading .court-time-range {
+    font-size:clamp(9px,15cqi,11px); line-height:11px; padding-left:0;
+  }
+  body #court-calendar .court-event.half-hour[data-kind=play] .court-booking-footer {
+    top:0; right:1px; transform:none;
+  }
+  body #court-calendar .court-event.half-hour .court-payment-icon svg {width:12px; height:12px}
+}
+@media (max-width:600px) {
+  body #court-calendar .court-event.half-hour[data-kind=play]:has(.court-booking-footer) { padding-inline:2px; }
+}
+@container (max-width:75px) {
+  body #court-calendar .court-event.half-hour .court-time-range .time-period { display:none; }
+  body #court-calendar .court-event.half-hour .event-heading .court-time-range { font-size:9px; letter-spacing:-.2px; }
+  body #court-calendar .court-event.half-hour .court-booking-player strong {font-size:10px}
+  body #court-calendar .court-event.half-hour .court-payment-icon[data-state] { width:13px; }
+}
 @container (max-width:165px) {
   body #court-calendar .court-event[data-kind]:has(.court-booking-coach) .event-heading:has(.court-time-range) {
     flex-direction:column;align-items:flex-start;gap:0;min-height:28px;

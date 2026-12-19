@@ -119,18 +119,85 @@ for (const payment of checkoutPayments) {
   });
 }
 
-test('staff can move a public booking at its existing duration; new staff play bookings keep the hourly rule', () => {
-  const play = {id:'public-play',activity:'play',court:'Court 1',date:'2026-12-05',time:'15:00',bookedBy:'Online booking'};
+const play = {id:'play',activity:'play',court:'Court 3',date:'2026-12-05',time:'19:00',bookedBy:'Staff',duration:60};
+const playDurations = [30,60,90,120];
+
+test('staff can create and resize unpaid normal play in 30-minute steps through two hours', () => {
+  for (const duration of playDurations) {
+    const original = {...play,duration,price:1000*duration/60};
+    const created = applyLessonChanges({},[original]);
+    assert.deepEqual(created.output[key],[original]);
+    assert.deepEqual(created.changes,[]);
+    for (const next of playDurations) {
+      const updated = {...original,duration:next,price:1000*next/60};
+      assert.deepEqual(applyLessonChanges(created.output,[updated]).output[key],[updated]);
+    }
+  }
+});
+
+test('staff normal play still starts on the hour and ends by 22:00', () => {
+  for (const duration of [15,45,75,105,150,180]) {
+    assert.throws(()=>applyLessonChanges({},[{...play,duration}]),/Choose 30, 60, 90 or 120/);
+  }
+  for (const duration of playDurations) {
+    assert.throws(()=>applyLessonChanges({},[{...play,time:'19:30',duration}]),/on the hour/);
+    assert.doesNotThrow(()=>applyLessonChanges({},[{...play,time:'20:00',duration}]));
+  }
+  for (const duration of [90,120]) {
+    assert.throws(()=>applyLessonChanges({},[{...play,time:'21:00',duration}]),/valid court, date and time/);
+  }
+  assert.doesNotThrow(()=>applyLessonChanges({},[{...play,time:'21:00'}]));
+});
+
+test('normal play checks the whole duration for conflicts and permits back-to-back bookings', () => {
+  const adjacent = {...unpaid,id:'adjacent',date:play.date,time:'20:30'};
+  const saved = {[key]:[adjacent,play]};
+  const extend = duration => applyLessonChanges(saved,[adjacent,{...play,duration}]);
+  assert.doesNotThrow(()=>extend(90));
+  assert.throws(()=>extend(120),/Court already booked/);
+  const halfHourGap = {...adjacent,time:'19:30'};
+  const gap = {[key]:[halfHourGap]};
+  assert.doesNotThrow(()=>applyLessonChanges(gap,[halfHourGap,{...play,duration:30}]));
+  assert.throws(()=>applyLessonChanges(gap,[halfHourGap,play]),/Court already booked/);
+  const event = {...adjacent,activity:'event',coach:null,eventId:'event'};
+  assert.throws(()=>applyLessonChanges({},[{...play,duration:120}],undefined,undefined,[event]),/Court already booked/);
+  assert.doesNotThrow(()=>applyLessonChanges({},[{...play,duration:90}],undefined,undefined,[event]));
+  assert.doesNotThrow(()=>applyLessonChanges({},[{...play,duration:120}],undefined,undefined,[{...event,court:'Court 1'}]));
+});
+
+test('normal play durations do not extend the allowed coaching products', () => {
+  const lesson = {...unpaid,time:'19:00'};
+  const available = {'success-coach-availability':[{...lesson,duration:120}]};
+  for (const duration of [30,120]) {
+    assert.throws(()=>applyLessonChanges(available,[{...lesson,duration}]),/Lesson time unavailable/);
+  }
+  for (const duration of [60,90]) {
+    assert.doesNotThrow(()=>applyLessonChanges(available,[{...lesson,duration}]));
+  }
+});
+
+test('staff can move an online booking without resizing its checkout quote', () => {
   for (const payment of checkoutPayments) {
-    for (const duration of [90,120]) {
-      const original = {...play,...payment,duration};
+    for (const duration of [60,90,120]) {
+      const original = {...play,...payment,bookedBy:'Online booking',duration};
       const moved = {...original,court:'Court 2',time:'16:00'};
       const stored = {[key]:[original]};
       assert.deepEqual(applyLessonChanges(stored,[moved]).output[key],[moved]);
-      assert.throws(()=>applyLessonChanges(stored,[{...moved,duration:duration===90?120:90}]),/full hour/);
-      assert.throws(()=>applyLessonChanges(stored,[{...moved,time:'16:30'}]),/full hour/);
-      assert.throws(()=>applyLessonChanges({},[{...moved,bookedBy:'Staff'}]),/full hour/);
+      for (const next of playDurations.filter(value=>value!==duration)) {
+        assert.throws(()=>applyLessonChanges(stored,[{...moved,duration:next}]),/original booking duration/);
+      }
+      assert.throws(()=>applyLessonChanges(stored,[{...moved,time:'16:30'}]),/on the hour/);
     }
   }
-  assert.doesNotThrow(()=>applyLessonChanges({},[{...play,duration:60,bookedBy:'Staff'}]));
+});
+
+test('a saved payment or split locks the duration while still allowing same-length moves', () => {
+  for (const payment of [{paid:true},{paidAmount:50},{paymentMethod:'chillpay'},
+    {splitPayments:[{amount:500}]},{salesReceipts:[{amount:100}]}]) {
+    const original = {...play,...payment};
+    const stored = applyLessonChanges({},[original]).output;
+    assert.doesNotThrow(()=>applyLessonChanges(stored,[{...original,time:'20:00'}]));
+    assert.throws(()=>applyLessonChanges(stored,[{...play,duration:90}]),/original booking duration/);
+  }
+  assert.doesNotThrow(()=>applyLessonChanges({[key]:[play]},[{...play,duration:90,paid:true}]));
 });
