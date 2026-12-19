@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import {validateCreditPayment} from './package-balances.mjs';
 
 const courts = 'success-padel-bookings';
 const packages = 'success-booking-packages-v1';
@@ -147,6 +148,9 @@ export function applyLessonChanges(records, next, now = Date.now(), cancellation
     const newLesson = lesson && (!previous || !isLesson(previous));
     if (newLesson && cancellations.some(item => item.id === booking.id)) throw Error('Lesson already cancelled.');
     if (slotChanged) validateSlot(booking, reservations, windows, previous);
+    if (booking.packageId || previous?.packageId || booking.paymentMethod === 'package') {
+      validateCreditPayment(booking,previous);
+    }
     if (!slotChanged && !packageChanged) continue;
     const remaining = balance(booking.packageId);
     if (booking.packageId) {

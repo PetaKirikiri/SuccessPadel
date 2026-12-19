@@ -1,4 +1,4 @@
-import {validatePackageChanges} from '../server/booking/package-balances.mjs';
+import {validatePackageChanges, validatePilatesCredits} from '../server/booking/package-balances.mjs';
 import {duplicatePhones} from '../public/booking/customer-phone.js';
 import {bookingLoyalty} from '../server/booking/loyalty.mjs';
 import {applyLessonChanges,sendLessonNotices} from '../server/booking/lesson-events.mjs';
@@ -278,6 +278,13 @@ export default async function handler(req, res) {
       }
       if (role !== 'owner') rows = preserveOwnerBookingFields(key,current.data.records[key] ?? [],rows);
       let output={...current.data.records,[key]:rows},changes=[];
+      if (key === 'success-pilates-bookings') {
+        try {
+          validatePilatesCredits(current.data.records, rows);
+        } catch (error) {
+          return send(400,{error:error.message});
+        }
+      }
       if (key === 'success-padel-bookings') {
         const {data:competitionBlocks, error:blocksError} = await db.rpc('booking_competition_blocks');
         if (blocksError) return send(503, {error:'Calendar unavailable.'});
@@ -370,6 +377,10 @@ export default async function handler(req, res) {
           new Set(members.map(member => member.id)).size !== members.length ||
           !Number.isInteger(revision) || revision < 0 || revision >= 2147483647) {
         return send(400, {error:'Invalid member records.'});
+      }
+      if (members.some(({staffNote}) => staffNote !== undefined &&
+          (typeof staffNote !== 'string' || staffNote.length > 1000))) {
+        return send(400, {error:'Use up to 1,000 characters for staff notes.'});
       }
       // Keep existing shared numbers editable, but never add another ID to a duplicate group.
       const duplicates=duplicatePhones(members);

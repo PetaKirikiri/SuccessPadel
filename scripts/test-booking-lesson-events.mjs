@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyLessonChanges} from '../server/booking/lesson-events.mjs';
+import {packageLimit} from '../public/booking/package-balances.js';
 const key='success-padel-bookings';
-const booking={id:'lesson',activity:'coaching',coach:'Peta',court:'Court 3',customerId:'customer',packageId:'pack',date:'2026-11-24',time:'21:00',duration:60};
+const unpaid={id:'lesson',activity:'coaching',coach:'Peta',court:'Court 3',customerId:'customer',date:'2026-11-24',time:'21:00',duration:60,paid:false,price:2000};
+const booking={...unpaid,packageId:'pack',paid:true,paymentMethod:'package',price:0};
 const records={'success-coach-availability':[booking],'success-booking-packages-v1':[{id:'pack',memberId:'customer',kind:'padel10',count:10,previousSessionsUsed:8,purchased:'2026-11-24',expires:'2027-02-22'}]};
 for(const [hour,late,left] of [['09:00',false,2],['09:01',true,1]]){
   test('Cancellation at '+hour,()=>{
@@ -40,11 +42,39 @@ test('Edits recheck availability and package ownership', () => {
 });
 
 test('Payment and notes preserve unchanged historical lessons', () => {
-  const current = {...applyLessonChanges(records, [booking]).output, 'success-coach-availability':[]};
-  const updated = {...booking, paid:true, coachingNote:'Follow up'};
+  const historical = {...booking,paid:undefined,paymentMethod:undefined,price:undefined};
+  const current = {...records,[key]:[historical],'success-coach-availability':[]};
+  const updated = {...historical,coachingNote:'Follow up'};
   const result = applyLessonChanges(current, [updated]);
   assert.deepEqual(result.output[key], [updated]);
   assert.deepEqual(result.changes, []);
+});
+
+test('paying for an unpaid lesson with a credit and saving again uses exactly one session', () => {
+  const pack = records['success-booking-packages-v1'][0];
+  const left = state => packageLimit(pack,state) - pack.previousSessionsUsed;
+  const open = applyLessonChanges(records,[unpaid]).output;
+  assert.equal(left(open),2);
+  const settled = applyLessonChanges(open,[booking]).output;
+  assert.equal(left(settled),1);
+  const edited = applyLessonChanges(settled,[{...booking,paidAmount:0,coachingNote:'Serve'}]);
+  assert.equal(left(edited.output),1);
+  assert.deepEqual(edited.changes,[]);
+});
+
+test('coaching credit payments require a single zero-price payment and a linked package', () => {
+  for (const patch of [{packageId:null},{paid:false},{paymentMethod:'cash'},{price:2000},{paidAmount:10},
+    {splitPayments:[{amount:1000}]},{salesReceipts:[{amount:2000}]}]) {
+    assert.throws(() => applyLessonChanges(records,[{...booking,...patch}]),/Invalid package payment/);
+  }
+});
+
+test('a credit cannot replace money already received for a lesson', () => {
+  for (const patch of [{paid:true,paymentMethod:'cash'},{paidAmount:10},
+    {splitPayments:[{amount:1000,receivedAt:'2026-11-24T12:00:00Z'}]},{salesReceipts:[{amount:500}]}]) {
+    const current = {...records,[key]:[{...unpaid,...patch}]};
+    assert.throws(() => applyLessonChanges(current,[booking]),/Payment already received/);
+  }
 });
 
 test('Recurrence blocks future dates in either order without blocking preceding weeks', () => {
@@ -63,7 +93,7 @@ test('Recurrence blocks future dates in either order without blocking preceding 
 });
 
 test('Coach overlap is shared across courts for changes to an existing lesson', () => {
-  const original = {...booking, packageId:null};
+  const original = {...unpaid, packageId:null};
   const occupied = {...original, id:'another-lesson', court:'Court 4', time:'20:00'};
   const availability = {...original, time:'20:00', duration:120};
   const saved = { [key]:[original, occupied], 'success-coach-availability':[availability] };
@@ -76,7 +106,7 @@ for (const payment of checkoutPayments) {
   test('public '+(payment.paid?'prepaid':'pay-at-club')+' bookings keep their cancellation cutoff for play and coaching', () => {
     const policy = {noticeHours:36,earlyOutcome:'credit',lateOutcome:'no_refund'};
     for (const activity of ['play','coaching']) {
-      const slot = {...booking,activity,coach:activity==='coaching'?'Bia':null,packageId:null,
+      const slot = {...unpaid,activity,coach:activity==='coaching'?'Bia':null,packageId:null,
         bookedBy:'Online booking',cancellationPolicy:policy,...payment,date:'2026-12-05',time:'15:00'};
       const start = Date.parse(slot.date+'T15:00:00+07:00');
       for (const [hours,outcome] of [[36,'credit'],[35,'no_refund']]) {

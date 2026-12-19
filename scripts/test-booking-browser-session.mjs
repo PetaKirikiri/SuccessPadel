@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/booking-staff.mjs';
-import {beginRemembered, rememberCookie, returningCookie, saveBrowserSession, ownerLifetime, staffLifetime} from '../server/booking/browser-session.mjs';
+import {accessCookie, beginRemembered, rememberCookie, returningCookie, saveBrowserSession, ownerLifetime, staffLifetime} from '../server/booking/browser-session.mjs';
+import {bookingAccessReport} from '../supabase/functions/booking-front-desk-password/report.mjs';
 
 const now = Math.floor(Date.now()/1000);
 const user = {id:'test-user', email:'test@example.invalid', app_metadata:{}};
@@ -21,9 +22,9 @@ function jar(res) {
   return Object.fromEntries(res.getHeader('Set-Cookie').map(c=>c.split(';')[0].split('=')));
 }
 function cookies(values) { return Object.entries(values).map(([key,value])=>key+'='+value).join('; '); }
-async function probe(cookies, action='session') {
+async function probe(cookies, action='session', details={}) {
   const res=response();
-  await handler({method:'POST',headers:{host:'test.example',origin:'https://test.example','content-type':'application/json',cookie:cookies},body:{action}},res);
+  await handler({method:'POST',headers:{host:'test.example',origin:'https://test.example','content-type':'application/json',cookie:cookies},body:{action,...details}},res);
   return res;
 }
 
@@ -74,4 +75,51 @@ test('public and remembered booking entry', async t => {
     assert.ok(result.getHeader('Set-Cookie').every(cookie=>cookie.includes('Max-Age=0')));
     assert.ok(Object.hasOwn(jar(result),returningCookie));
   });
+});
+
+test('customer notes round-trip only through the staff roster and are limited to 1,000 characters', async t => {
+  process.env.BOOKING_SUPABASE_URL='https://booking-test.invalid';
+  process.env.BOOKING_SUPABASE_PUBLISHABLE_KEY='test-key';
+  const cookie=cookies({[accessCookie]:session(now).access_token});
+  const customer={id:'c1',name:'Sam',membershipPayments:[{paid:true,amount:300,paidAt:'2026-12-19T03:00:00Z'}]};
+  const note='Private staff note\n'.padEnd(1000,'ก');
+  let role='front_desk', roster={members:[customer], revision:1};
+  t.mock.method(globalThis,'fetch',async (input,options={})=>{
+    const {pathname}=new URL(typeof input==='string'?input:input.url);
+    if(pathname==='/auth/v1/user')return Response.json(user);
+    if(pathname==='/rest/v1/booking_staff_access')return Response.json([{role}]);
+    if(pathname==='/rest/v1/rpc/booking_has_google_session')return Response.json(true);
+    if(pathname==='/rest/v1/booking_member_roster'){
+      if(options.method==='PATCH'){
+        roster=JSON.parse(options.body);
+        return Response.json({revision:roster.revision});
+      }
+      return Response.json(roster);
+    }
+    throw new Error('Unexpected data request '+pathname);
+  });
+  const save=staffNote=>probe(cookie,'save',{members:[{...customer,staffNote}],revision:roster.revision});
+  for(const invalid of [note+'a',{},false,12,null])assert.equal((await save(invalid)).statusCode,400);
+  assert.equal(roster.revision,1);
+  assert.equal((await save(note)).statusCode,200);
+  role='owner';
+  const saved=await probe(cookie,'roster');
+  assert.equal(saved.payload.members[0].staffNote,note);
+  assert.equal((await probe('','roster')).statusCode,401);
+  for(const reportRole of ['accountant','partner']){
+    role=reportRole;
+    assert.equal((await probe(cookie,'roster')).statusCode,403);
+    assert.equal((await save('overwrite')).statusCode,403);
+    const workspace=await probe(cookie,'workspace');
+    assert.equal(workspace.statusCode,200);
+    assert.equal(workspace.payload.members,undefined);
+    const report=bookingAccessReport({},role,'2026-12-01','2026-12-31',roster.members);
+    assert.match(JSON.stringify(report),/300/);
+    assert.doesNotMatch(JSON.stringify(report),/Private staff note/);
+  }
+  role='owner';
+  assert.equal((await save('')).statusCode,200);
+  assert.equal(roster.members[0].staffNote,'');
+  assert.equal((await save(undefined)).statusCode,200);
+  assert.equal(Object.hasOwn(roster.members[0],'staffNote'),false);
 });

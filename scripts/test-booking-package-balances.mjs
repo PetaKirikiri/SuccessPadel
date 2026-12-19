@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {applyLessonChanges} from '../server/booking/lesson-events.mjs';
-import {validatePackageChanges} from '../server/booking/package-balances.mjs';
+import {validatePackageChanges, validatePilatesCredits} from '../server/booking/package-balances.mjs';
 import {packageLimit, setPackageRemaining} from '../public/booking/package-balances.js';
 import {bookingAccessReport} from '../supabase/functions/booking-front-desk-password/report.mjs';
 
@@ -96,6 +96,7 @@ test('the last imported coaching credit is consumed exactly once', () => {
   validatePackageChanges({},[course],members);
   const lesson = {
     id:'first', activity:'coaching', customerId:course.memberId, packageId:course.id, coach:'Coach',
+    paid:true, paymentMethod:'package', price:0,
     court:'Court 3', date:'2026-12-20', time:'10:00', duration:60,
   };
   const data = {[key]:[course],'success-coach-availability':[{...lesson,duration:120}]};
@@ -106,4 +107,62 @@ test('the last imported coaching credit is consumed exactly once', () => {
   const corrected = setPackageRemaining(course,output,1);
   validatePackageChanges(output,[corrected],members);
   assert.equal(applyLessonChanges({...output,[key]:[corrected]},[lesson,second]).changes[0].remaining,0);
+});
+
+const pilates = 'success-pilates-bookings';
+const pilatesPack = {...opening,kind:'private5',count:5,previousSessionsUsed:2};
+const privateSession = {
+  customerId:pilatesPack.memberId,packageId:pilatesPack.id,service:'private',
+  date:pilatesPack.purchased,time:'10:00',room:'Room 1',duration:60,
+  paid:true,paymentMethod:'package',price:0,
+};
+
+test('Pilates credits cover matching private and group sessions on both package boundaries', () => {
+  const group = {...receipt,kind:'group5',count:5};
+  const unpaid = {...privateSession,paid:false,price:1500,packageId:null,paymentMethod:undefined};
+  const records = {[key]:[pilatesPack,group],[pilates]:[unpaid]};
+  const next = [privateSession,{...privateSession,service:'group',packageId:group.id,date:group.expires}];
+  validatePilatesCredits(records,next);
+  assert.equal(packageLimit(pilatesPack,{...records,[pilates]:next}) - pilatesPack.previousSessionsUsed,2);
+  assert.equal(packageLimit(group,{...records,[pilates]:next}),4);
+});
+
+test('Pilates credits reject mismatched customers, services, dates and payment amounts', () => {
+  const records = {[key]:[pilatesPack,receipt],[pilates]:[privateSession]};
+  for (const patch of [
+    {customerId:'second'},{customerId:null},{packageId:receipt.id},{packageId:null},{packageId:'missing'},
+    {service:'group'},{service:'duo'},{date:'2026-11-30'},{date:'2027-03-02'},{date:'2027-02-30'},
+    {paid:false},{paymentMethod:'cash'},{price:1500},{paidAmount:1},
+  ]) {
+    assert.throws(() => validatePilatesCredits(records,[{...privateSession,...patch}]),/Package unavailable|Invalid package payment/);
+  }
+});
+
+test('Pilates credits cannot replace confirmed cash or a partial payment', () => {
+  for (const payment of [{paid:true,paymentMethod:'cash'}, {paid:false,paidAmount:500}]) {
+    const paid = {...privateSession,packageId:null,price:1500,...payment};
+    const records = {[key]:[pilatesPack],[pilates]:[paid]};
+    assert.throws(() => validatePilatesCredits(records,[privateSession]),/Payment already received/);
+  }
+});
+
+test('Pilates checks the complete proposed balance, including existing sessions and late cancellations', () => {
+  const records = {
+    [key]:[pilatesPack],[pilates]:[privateSession],
+    lessonCancellations:[{packageId:pilatesPack.id,late:true},{packageId:pilatesPack.id,late:false}],
+  };
+  const second = {...privateSession,time:'11:00'};
+  validatePilatesCredits(records,[privateSession,second]);
+  assert.throws(() => validatePilatesCredits(records,[privateSession,second,{...second,time:'12:00'}]),/Package unavailable/);
+  records['success-padel-bookings'] = [{packageId:pilatesPack.id}];
+  validatePilatesCredits(records,[second]);
+  assert.throws(() => validatePilatesCredits(records,[privateSession,second]),/Package unavailable/);
+});
+
+test('historical Pilates credits survive unrelated changes but cannot be reused', () => {
+  const legacy = {...privateSession,packageId:'retired',paid:undefined};
+  const records = {[pilates]:[legacy]};
+  const cash = {...privateSession,packageId:null,paymentMethod:'cash',price:1500};
+  validatePilatesCredits(records,[cash,{...legacy,salesBilled:true}]);
+  assert.throws(() => validatePilatesCredits(records,[legacy,{...legacy}]),/Package unavailable/);
 });

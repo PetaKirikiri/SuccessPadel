@@ -8,13 +8,14 @@ function roster(members){
 }
 for(const type of ['Regular','Member'])test('booking loyalty accepts '+type+' customers and signs only allowed fields',async()=>{
   process.env.BOOKING_GOOGLE_SESSION_KEY='test-only';
-  const db={...roster([{id:'m1',name:'Sam',type,phone:'+66 812 345 678'}]),rpc:async(name,{request,signature})=>{
+  const db={...roster([{id:'m1',name:'Sam',type,phone:'+66 812 345 678',staffNote:'Private staff note'}]),rpc:async(name,{request,signature})=>{
     assert.equal(name,'booking_loyalty');
     const args=JSON.parse(request);
     assert.equal(args.actor,'staff-id');
     assert.equal(args.name,'Sam');
     assert.equal(args.customerId,'m1');
     assert.equal(args.phone,undefined);
+    assert.equal(args.staffNote,undefined);
     assert.equal(args.hours,2);
     assert.equal(args.court,3);
     assert.equal(signature,createHmac('sha256','test-only').update('booking-loyalty-v1:'+request).digest('hex'));

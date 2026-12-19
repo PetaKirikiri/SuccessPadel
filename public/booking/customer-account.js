@@ -19,6 +19,7 @@ function setupCustomerAccounts() {
     </header>
     <div class="account-details"></div>
     <div class="account-overview">
+      <div class="account-note" hidden><b>Staff notes</b><span></span></div>
       <dl class="account-contact"></dl>
       <div class="account-notice balance-error" role="alert"></div>
       <section class="account-packages">
@@ -87,6 +88,7 @@ function setupCustomerAccounts() {
     name.textContent='';
     account.querySelector('.account-photo').replaceChildren();
     account.querySelector('.account-membership').textContent='';
+    account.querySelector('.account-note span').textContent='';
     account.querySelector('.account-contact').replaceChildren();
     notice.textContent='';
     loyalty.replaceChildren();
@@ -117,7 +119,7 @@ function setupCustomerAccounts() {
   });
   document.getElementById('member-rows').addEventListener('click',event=>{
     const row=event.target.closest('.customer-row');
-    if (!row || event.target.closest('button:not(.member-person),label,input,a,select,textarea')) return;
+    if (!row || event.target.closest('button:not(.member-person),label,input,a,select,textarea,form')) return;
     open(row.dataset.memberId);
   });
 
@@ -143,13 +145,18 @@ function setupCustomerAccounts() {
     const status=customerMembership(customer);
     const expiry=memberExpiry(customer);
     const membership=status==='regular'?'Non-member':status==='expired'?'Membership expired':'Padel member';
-    account.querySelector('.account-photo').replaceChildren(portrait(customer.name,false,customer.id));
-    name.textContent=customer.name;
+    const info=customerDisplay(customer);
+    account.querySelector('.account-photo').replaceChildren(portrait(info.display,false,customer.id));
+    name.textContent=info.display;
+    const note=account.querySelector('.account-note');
+    note.hidden=!info.note;
+    note.querySelector('span').textContent=info.note;
     account.querySelector('.account-membership').textContent=[membership,customer.cardNumber && 'No. '+customer.cardNumber].filter(Boolean).join(' · ');
     const contact=account.querySelector('.account-contact');
     contact.replaceChildren();
     for (const [label,value] of [
-      ['Nickname',customer.nickname],['Phone',customer.phone || '—'],['Email',customer.email],
+      ['Full name',info.nickname && info.fullName],['Phone',customer.phone || '—'],['Email',customer.email],
+      ['Activities',customerServices(customer).map(s=>s==='padel'?'Padel':'Pilates').join(' · ')],
       ['LINE ID',customer.line],['WhatsApp',customer.whatsapp],
       ['Member since',status!=='regular' && customer.signup && memberDate(customer.signup)],
       [status==='expired'?'Expired':'Membership expires',status!=='regular' && expiry && memberDate(expiry)],

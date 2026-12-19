@@ -148,3 +148,120 @@
   #customer-profile .account-contact > div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:2px 10px; }
   #customer-profile .account-contact dd { margin-top:0; }
 }
+
+/* Keep the identifying details and desk notes together in the directory. */
+#customers .customer-directory { container-type:inline-size; }
+#customers #add-member { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:40px; }
+#customers .customer-directory #member-rows td {
+  vertical-align:middle; color:var(--admin-ink); font-size:14px; line-height:1.38;
+}
+#customers .customer-directory #member-rows td, #customers .customer-directory table thead th { padding:12px 10px; }
+#customers .customer-directory .member-person .member-photo { width:38px; height:38px; font-size:14px; border-radius:50%; }
+#customers .customer-directory .member-person { gap:10px; min-width:145px; }
+#customers .customer-directory .member-person b { color:var(--admin-ink); font-size:15px; font-weight:700; }
+#customers .customer-directory .member-person small { margin-top:2px; color:var(--admin-muted); font-size:13px; }
+#customers .directory-person { width:22%; }
+#customers .directory-contact { overflow-wrap:anywhere; min-width:122px; max-width:185px; }
+#customers .directory-contact div+div { margin-top:3px; font-size:13px; color:var(--admin-muted); }
+#customers .directory-note { width:16%; min-width:108px; }
+#customers .customer-note-button {
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  width:100%; min-height:36px; text-align:left; padding:4px 0; border:0; border-radius:6px;
+  font:500 14px/1.35 'DM Sans',sans-serif; color:#4f5268; background:transparent; overflow-wrap:anywhere;
+}
+#customers .customer-note-button:is(:hover,:focus-visible) { background:#efeafc; color:#48318d; }
+#customers .customer-note-form { display:grid; gap:6px; min-width:155px; grid-template-columns:1fr 1fr; }
+#customers .customer-note-form :is(textarea,output) { grid-column:1/-1; }
+#customers .customer-note-form output:empty { display:none; }
+#customers .customer-note-form output { color:#9e2343; font-size:13px; }
+#customers .customer-note-form button { min-height:36px; padding:5px 7px; border-radius:7px; font-weight:600; font-size:13px; }
+#customers .customer-note-form .primary { background:var(--admin-primary); color:white; }
+#customers .customer-note-form textarea, .member-editor #member-staffNote {
+  border:1px solid #ccc6de; border-radius:8px; background:white; padding:9px 10px; width:100%; min-width:0;
+  color:var(--admin-ink); font:400 15px/1.4 'DM Sans',sans-serif; resize:vertical; box-sizing:border-box;
+}
+#customers .directory-actions button {
+  display:inline-flex; justify-content:center; align-items:center; gap:4px; min-height:38px;
+  background:white; color:#503799; border:1px solid #dfd9ee; border-radius:9px;
+  font:600 13px/1.2 'DM Sans',sans-serif; padding:7px 10px; vertical-align:middle;
+}
+#customers .directory-actions .directory-edit { width:38px; padding:0; color:#5a586f; }
+#customers .directory-actions button:hover { border-color:#9a89cf; color:#422d83; background:#f3efff; }
+#customers .directory-actions { text-align:right; width:1%; }
+#customers .directory-line { text-align:center; }
+#customers .directory-activities { min-width:74px; }
+#customers .customer-badge { background:#f0f1f6; color:#484c65; font-weight:550; }
+#customers .customer-member { background:#e1f2e7; color:#21623f; }
+#customers .customer-badge.customer-expired { background:#fcedeb; color:#9c3930; }
+#customers .membership-warning { display:block; font-size:12px; color:#93540d; font-weight:600; margin-top:3px; }
+#customers .customer-package { min-width:105px; }
+#customers .customer-package b { font-size:13px; font-weight:600; }
+#customers .customer-package .customer-meta { font-size:12px; color:var(--admin-muted); }
+#customers .customer-package .customer-expired { color:#9c3930; }
+#customer-profile .account-note:not([hidden]) {
+  display:grid; gap:4px; margin-top:22px; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+#customer-profile .account-note b { font-size:13px; font-weight:500; color:var(--admin-muted); }
+
+@container (max-width:960px) {
+  #customers .customer-directory .table { min-width:0; width:100%; }
+  #customers .customer-directory .table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  #customers .customer-directory .table, #customers .customer-directory #member-rows { display:block; }
+  #customers .customer-directory #member-rows tr {
+    display:grid; align-items:center; gap:8px 16px; padding:14px;
+    grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) auto;
+    grid-template-areas:'person note contact actions' 'activities membership packages line';
+    border-bottom:1px solid var(--admin-line);
+  }
+  #customers .customer-directory #member-rows tr:last-child { border-bottom:0; }
+  #customers .customer-directory #member-rows tr td {
+    padding:0; width:auto; min-width:0; max-width:none; border:0; overflow-wrap:anywhere;
+  }
+  #customers .customer-directory .member-person, #customers .customer-note-form { min-width:0; }
+  #customers .directory-person { grid-area:person; }
+  #customers .directory-note { grid-area:note; }
+  #customers .directory-contact { grid-area:contact; }
+  #customers .directory-activities { grid-area:activities; }
+  #customers .directory-membership { grid-area:membership; }
+  #customers .directory-packages { grid-area:packages; }
+  #customers .directory-actions { grid-area:actions; }
+  #customers .directory-line { grid-area:line; display:flex; align-items:center; gap:6px; justify-content:flex-end; }
+  #customers .directory-line::before { content:'LINE'; color:var(--admin-muted); font-size:12px; }
+  #customers .customer-package { padding:0; }
+}
+@container (max-width:590px) {
+  #customers .customer-directory #member-rows tr {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px;
+    grid-template-areas:'person person' 'note note' 'contact contact' 'activities membership' 'packages packages' 'actions line';
+  }
+  #customers .customer-note-button { min-height:28px; }
+  #customers .directory-actions { text-align:left; }
+  #customers .customer-directory #member-rows .directory-actions { display:flex; align-items:center; }
+  #customers .directory-actions .directory-edit { flex-shrink:0; }
+  #customers .directory-actions .directory-add { padding-inline:6px; }
+}
+#customers .customer-note-button.empty { color:#716787; font-size:13px; }
+#customers .directory-actions .directory-add { padding-inline:8px; }
+#customers .directory-line .booking-line-switch span { display:none; }
+#customers .directory-contact div+div { font-size:12px; }
+#customers .directory-note:has(.customer-note-form) { width:22%; }
+@container (max-width:960px) {
+  #customers .customer-directory .customer-row:is(:hover,:focus-within) { background:var(--admin-header); }
+  #customers .customer-directory #member-rows tr:has(.customer-note-form) {
+    grid-template-areas:'person note note actions' 'activities membership packages line' 'contact contact contact contact';
+  }
+}
+@container (max-width:590px) {
+  #customers .customer-directory #member-rows tr:has(.customer-note-form) {
+    grid-template-areas:'person person' 'note note' 'contact contact' 'activities membership' 'packages packages' 'actions line';
+  }
+  #customers .customer-note-button.empty { padding:0; min-height:28px; }
+}
+@media(max-width:790px) {
+  body #customers .booking-page-header { gap:10px; }
+  body #customers .booking-page-header h1 { margin-right:auto; font-size:23px; }
+  body #customers .customer-header-actions { display:contents; }
+  body #customers .customer-header-actions .customer-tabs { order:3; width:100%; }
+  body #customers #add-member { padding:7px 10px; }
+  body #customers .customer-more-toggle { padding:7px 3px; }
+}
